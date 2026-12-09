@@ -1,0 +1,210 @@
+@let siguiente = programadas()[0];
+@let internado = internados.value()[0];
+<div class="page">
+  <div class="page-head">
+    <div class="titles">
+      <span class="eyebrow">{{ hoy | fecha: 'larga' }}</span>
+      <h1>{{ titulo }}</h1>
+      <p class="muted">
+        @if (esHoy()) {
+          Tienes {{ porAtender() }} {{ porAtender() === 1 ? 'paciente' : 'pacientes' }} por atender
+          hoy y {{ interconsultas.value().length }}
+          {{ interconsultas.value().length === 1 ? 'interconsulta abierta' : 'interconsultas abiertas' }}.
+        } @else {
+          Hoy no tienes consulta. Tu siguiente día con citas es el
+          {{ diaAgenda() | fecha: 'larga' }}.
+        }
+      </p>
+    </div>
+    <div class="actions">
+      <a class="btn" routerLink="/especialista/receta"
+        ><svg lucideIcon="pill" [size]="16"></svg>Nueva receta</a
+      >
+      <a class="btn primary" routerLink="/especialista/quirofano"
+        ><svg lucideIcon="calendar-clock" [size]="16"></svg>Solicitar quirófano</a
+      >
+    </div>
+  </div>
+
+  <div class="grid cols-4">
+    <div class="card stat">
+      <div class="ico"><svg lucideIcon="calendar-days"></svg></div>
+      <div>
+        <div class="value">{{ citas().length }}</div>
+        <div class="label">{{ esHoy() ? 'Citas hoy' : 'Citas del ' + (diaAgenda() | fecha) }}</div>
+        <div class="hint">{{ atendidas() }} atendidas · {{ primeraVez() }} de primera vez</div>
+      </div>
+    </div>
+    <div class="card stat">
+      <div class="ico danger"><svg lucideIcon="siren"></svg></div>
+      <div>
+        <div class="value">{{ interconsultas.value().length }}</div>
+        <div class="label">Interconsultas abiertas</div>
+        <div class="hint">
+          {{ nuevas() ? nuevas() + (nuevas() === 1 ? ' nueva sin asignar' : ' nuevas sin asignar') : 'Sin interconsultas nuevas' }}
+        </div>
+      </div>
+    </div>
+    <div class="card stat">
+      <div class="ico violet"><svg lucideIcon="scissors"></svg></div>
+      <div>
+        <div class="value">{{ programadas().length }}</div>
+        <div class="label">Cirugías próximas</div>
+        <div class="hint">
+          @if (siguiente?.programacion; as prog) {
+            Siguiente: {{ prog.inicio | fecha }} {{ prog.inicio | fecha: 'soloHora' }} ·
+            {{ prog.quirofano }}
+          } @else {
+            Sin cirugías programadas
+          }
+        </div>
+      </div>
+    </div>
+    <div class="card stat">
+      <div class="ico info"><svg lucideIcon="bed-double"></svg></div>
+      <div>
+        <div class="value">{{ internados.value().length }}</div>
+        <div class="label">
+          {{ internados.value().length === 1 ? 'Paciente hospitalizado' : 'Pacientes hospitalizados' }}
+        </div>
+        <div class="hint">
+          @if (internado) {
+            {{ internado.paciente }} · día {{ diasEstancia(internado) }} de estancia
+          } @else {
+            Sin pacientes internados
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid split">
+    <section class="card">
+      <div class="card-head">
+        <h2>
+          <svg lucideIcon="clipboard-list"></svg
+          >{{ esHoy() ? 'Agenda de hoy' : 'Agenda del ' + (diaAgenda() | fecha: 'larga') }}
+        </h2>
+        <a class="btn sm" routerLink="/especialista/agenda"
+          >Ver agenda completa<svg lucideIcon="chevron-right" [size]="14"></svg
+        ></a>
+      </div>
+      @if (agenda.isLoading()) {
+        <app-cargando texto="Cargando agenda…" />
+      } @else {
+        <div class="list">
+          @for (c of citas(); track c.id_cita) {
+            <div
+              class="list-item clickable"
+              (click)="router.navigate(['/especialista/expediente', c.id_paciente])"
+            >
+              <span class="time-chip">{{ c.inicio | fecha: 'soloHora' }}</span>
+              <div class="main">
+                <div class="title">{{ c.paciente }}</div>
+                <div class="sub">Cita {{ c.id_cita }} · {{ c.especialidad }}</div>
+              </div>
+              <span [class]="c.tipo | estado">{{ c.tipo | etiqueta }}</span>
+              <span [class]="c.estado | estado">{{ c.estado | etiqueta }}</span>
+              @if (atendible(c)) {
+                <a
+                  class="btn primary sm"
+                  [routerLink]="['/especialista/atencion', c.id_cita]"
+                  (click)="$event.stopPropagation()"
+                >
+                  <svg lucideIcon="stethoscope" [size]="14"></svg>Atender
+                </a>
+              }
+            </div>
+          } @empty {
+            <div class="empty">
+              <svg lucideIcon="calendar-days" [size]="28"></svg><strong>Sin citas</strong
+              ><span>No tienes citas programadas.</span>
+            </div>
+          }
+        </div>
+      }
+    </section>
+
+    <div class="stack">
+      <section class="card">
+        <div class="card-head">
+          <h3><svg lucideIcon="siren"></svg>Interconsultas</h3>
+          <a class="btn sm ghost" routerLink="/especialista/interconsultas">Ver todas</a>
+        </div>
+        <div class="list">
+          @for (i of interconsultas.value().slice(0, 4); track i.id_interconsulta) {
+            <a class="list-item clickable" routerLink="/especialista/interconsultas">
+              <div class="main">
+                <div class="title">{{ i.paciente }}</div>
+                <div class="sub">
+                  {{ i.folio_urgencias }} ·
+                  {{ (i.solicitada_en | fecha) }} {{ i.solicitada_en | fecha: 'soloHora' }} h
+                </div>
+              </div>
+              <span [class]="i.estado | estado">{{ i.estado | etiqueta }}</span>
+            </a>
+          } @empty {
+            <div class="empty small">
+              {{ interconsultas.isLoading() ? 'Cargando…' : 'Sin interconsultas abiertas.' }}
+            </div>
+          }
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h3><svg lucideIcon="scissors"></svg>Próximas cirugías</h3>
+          <a class="btn sm ghost" routerLink="/especialista/cirugias">Ver todas</a>
+        </div>
+        <div class="list">
+          @for (c of programadas().slice(0, 3); track c.id_solicitud) {
+            <div class="list-item">
+              <span class="time-chip">{{ c.programacion?.quirofano }}</span>
+              <div class="main">
+                <div class="title">{{ c.procedimiento }}</div>
+                <div class="sub">
+                  {{ c.paciente }} · {{ c.programacion!.inicio | fecha }} ·
+                  {{ c.programacion!.inicio | fecha: 'soloHora' }}-{{
+                    c.programacion!.fin | fecha: 'soloHora'
+                  }}
+                </div>
+              </div>
+              <span [class]="c.estado | estado">{{ c.estado | etiqueta }}</span>
+            </div>
+          } @empty {
+            <div class="empty small">
+              {{ cirugias.isLoading() ? 'Cargando…' : 'Sin cirugías programadas.' }}
+            </div>
+          }
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h3><svg lucideIcon="graduation-cap"></svg>Solicitudes de residentes</h3>
+          @if (conSolicitudes().length) {
+            <span class="badge warn">{{ conSolicitudes().length }} con pendientes</span>
+          }
+        </div>
+        <div class="list">
+          @for (c of conSolicitudes(); track c.id_solicitud) {
+            <a class="list-item clickable" routerLink="/especialista/cirugias">
+              <div class="main">
+                <div class="title">{{ c.procedimiento }}</div>
+                <div class="sub">
+                  {{ c.residentes_pendientes }}
+                  {{ c.residentes_pendientes === 1 ? 'solicitud' : 'solicitudes' }} por resolver
+                </div>
+              </div>
+              <svg lucideIcon="chevron-right" class="muted"></svg>
+            </a>
+          } @empty {
+            <div class="empty small">
+              {{ cirugias.isLoading() ? 'Cargando…' : 'Sin solicitudes pendientes.' }}
+            </div>
+          }
+        </div>
+      </section>
+    </div>
+  </div>
+</div>

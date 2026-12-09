@@ -1,0 +1,118 @@
+@let usuario = session.sesion();
+<div class="layout" [class.menu-open]="menuAbierto()">
+  <aside class="sidebar" aria-label="Navegación principal">
+    <div class="brand">
+      <div class="brand-mark"><svg lucideIcon="heart-pulse" [size]="20"></svg></div>
+      <div class="brand-text">
+        <strong>MedEspecialidad</strong>
+        <span>Complejo Hospitalario</span>
+      </div>
+    </div>
+
+    @if (usuario) {
+      <div class="role-card">
+        <div class="avatar">{{ usuario.nombre | iniciales }}</div>
+        <div class="role-meta">
+          <strong>{{ usuario.nombre }}</strong>
+          <span>{{ usuario.detalle }}</span>
+        </div>
+      </div>
+    }
+
+    <nav class="nav">
+      @for (grupo of navegacion(); track grupo.seccion) {
+        <div class="nav-section">{{ grupo.seccion }}</div>
+        @for (item of grupo.elementos; track item.ruta) {
+          <a class="nav-item" [routerLink]="item.ruta" routerLinkActive="active">
+            <svg [lucideIcon]="item.icono"></svg>
+            <span>{{ item.etiqueta }}</span>
+            @if (item.contador && contadores()[item.contador]; as total) {
+              <span class="nav-badge">{{ total }}</span>
+            }
+          </a>
+        }
+      }
+    </nav>
+
+    <div class="sidebar-foot">
+      <div class="session-note">
+        <svg lucideIcon="timer" [size]="14"></svg>
+        La sesión se cierra tras {{ minutosSesion }} min de inactividad
+      </div>
+      <button type="button" class="nav-item" (click)="session.cerrar()">
+        <svg lucideIcon="log-out"></svg>
+        <span>Cerrar sesión</span>
+      </button>
+    </div>
+  </aside>
+
+  <div class="scrim" (click)="menuAbierto.set(false)"></div>
+
+  <div class="main">
+    <header class="topbar">
+      <button
+        class="btn ghost icon menu-btn"
+        (click)="menuAbierto.set(true)"
+        aria-label="Abrir menú"
+      >
+        <svg lucideIcon="menu"></svg>
+      </button>
+
+      @if (rutaBusqueda()) {
+        <form class="input-icon search" role="search" (submit)="$event.preventDefault(); buscar()">
+          <svg lucideIcon="search" [size]="16"></svg>
+          <input
+            class="input"
+            id="busqueda-global"
+            name="q"
+            [(ngModel)]="busqueda"
+            placeholder="Buscar paciente por nombre o CURP"
+            aria-label="Buscar paciente"
+          />
+        </form>
+      }
+
+      <div class="spacer"></div>
+
+      <button
+        class="btn ghost icon"
+        (click)="alternarTema()"
+        [attr.aria-label]="oscuro() ? 'Usar tema claro' : 'Usar tema oscuro'"
+      >
+        <svg [lucideIcon]="oscuro() ? 'sun' : 'moon'"></svg>
+      </button>
+
+    </header>
+
+    <main class="content">
+      <router-outlet />
+    </main>
+  </div>
+</div>
+
+<div class="toasts" aria-live="polite">
+  @for (t of toast.toasts(); track t.id) {
+    <div [class]="'toast ' + t.tipo">
+      <svg
+        [lucideIcon]="
+          t.tipo === 'ok'
+            ? 'circle-check'
+            : t.tipo === 'danger'
+              ? 'circle-x'
+              : t.tipo === 'warn'
+                ? 'triangle-alert'
+                : 'info'
+        "
+      ></svg>
+      <div class="t-body">
+        <strong>{{ t.titulo }}</strong>
+        @if (t.mensaje) {
+          <span>{{ t.mensaje }}</span>
+        }
+      </div>
+      <button class="btn ghost sm icon" (click)="toast.dismiss(t.id)" aria-label="Cerrar aviso">
+        <svg lucideIcon="x" [size]="14"></svg>
+      </button>
+    </div>
+  }
+</div>

@@ -1,0 +1,105 @@
+<div class="login">
+  <section class="hero">
+    <div class="brand">
+      <div class="brand-mark"><svg lucideIcon="heart-pulse" [size]="22"></svg></div>
+      <strong>MedEspecialidad</strong>
+    </div>
+    <div class="hero-copy">
+      <span class="eyebrow light">Módulo de Medicina de Especialidad</span>
+      <h1>Atención especializada coordinada, del pase de referencia al alta.</h1>
+      <p>
+        Consultas, expediente clínico, prescripción controlada, quirófanos e interconsultas con
+        Urgencias en un solo lugar.
+      </p>
+    </div>
+    <ul class="facts">
+      <li>
+        <svg lucideIcon="folder-open" [size]="16"></svg><span>Expediente clínico electrónico</span>
+      </li>
+      <li>
+        <svg lucideIcon="siren" [size]="16"></svg
+        ><span>Interconsultas y alta conjunta con Urgencias</span>
+      </li>
+      <li>
+        <svg lucideIcon="shield-check" [size]="16"></svg
+        ><span>Apegado a NOM-024 y NOM-004-SSA3-2012</span>
+      </li>
+    </ul>
+  </section>
+
+  <section class="panel">
+    <form class="form card" (submit)="$event.preventDefault(); entrar()">
+      <div class="stack-sm">
+        <h2>Iniciar sesión</h2>
+        <p class="muted small">Usa tu cuenta institucional. El acceso se adapta a tu rol.</p>
+      </div>
+
+      @if (motivo === 'inactividad') {
+        <div class="alert warn">
+          <svg lucideIcon="timer"></svg>
+          <div>
+            <strong>Tu sesión se cerró por inactividad</strong>
+            <p>
+              Por seguridad, la sesión termina tras {{ minutosSesion }} minutos sin actividad.
+              Vuelve a ingresar.
+            </p>
+          </div>
+        </div>
+      } @else if (motivo === 'expirada') {
+        <div class="alert warn">
+          <svg lucideIcon="timer"></svg>
+          <div>
+            <strong>Tu sesión expiró</strong>
+            <p>El servidor ya no reconoce tu sesión. Vuelve a ingresar para continuar.</p>
+          </div>
+        </div>
+      }
+
+      <div class="field">
+        <label for="correo">Correo</label>
+        <div class="input-icon">
+          <svg lucideIcon="mail" [size]="16"></svg>
+          <input
+            id="correo"
+            type="email"
+            class="input"
+            name="correo"
+            [(ngModel)]="correo"
+            autocomplete="username"
+            [class.invalid]="error()"
+          />
+        </div>
+      </div>
+      <div class="field">
+        <label for="contrasena">Contraseña</label>
+        <div class="input-icon">
+          <svg lucideIcon="key-round" [size]="16"></svg>
+          <input
+            id="contrasena"
+            type="password"
+            class="input"
+            name="contrasena"
+            [(ngModel)]="contrasena"
+            autocomplete="current-password"
+            [class.invalid]="error()"
+          />
+        </div>
+        @if (error()) {
+          <span class="error" role="alert"
+            ><svg lucideIcon="circle-alert" [size]="13"></svg>{{ error() }}</span
+          >
+        }
+      </div>
+
+      <button class="btn primary block" type="submit" [disabled]="enviando()">
+        @if (enviando()) {
+          <svg lucideIcon="loader-circle" [size]="16" class="girando"></svg>
+          Verificando…
+        } @else {
+          Entrar
+          <svg lucideIcon="arrow-right" [size]="16"></svg>
+        }
+      </button>
+    </form>
+  </section>
+</div>

@@ -1,0 +1,185 @@
+@let p = paciente();
+<div class="page">
+  <div class="page-head">
+    <div class="titles">
+      <div class="crumbs">
+        <span>Atención</span><svg lucideIcon="chevron-right" [size]="12"></svg
+        ><span>Agenda y citas</span>
+      </div>
+      <h1>Agenda y citas de seguimiento</h1>
+      <p class="muted">
+        Selecciona un bloque libre para programar la siguiente consulta. Las citas de primera vez
+        las agenda Recepción con el pase de referencia.
+      </p>
+    </div>
+  </div>
+
+  <div class="grid split">
+    <section class="card">
+      <div class="card-head">
+        <div class="row">
+          <button
+            class="btn sm icon"
+            (click)="semana.set(semana() - 1)"
+            [disabled]="semana() === 0"
+            aria-label="Semana anterior"
+          >
+            <svg lucideIcon="chevron-left" [size]="16"></svg>
+          </button>
+          <button
+            class="btn sm icon"
+            (click)="semana.set(semana() + 1)"
+            aria-label="Semana siguiente"
+          >
+            <svg lucideIcon="chevron-right" [size]="16"></svg>
+          </button>
+          <h3>{{ rango() }}</h3>
+        </div>
+        <div class="legend">
+          <span><i class="sw free"></i>Libre</span>
+          <span><i class="sw seg"></i>Seguimiento</span>
+          <span><i class="sw pv"></i>Primera vez</span>
+          <span><i class="sw na"></i>No disponible</span>
+        </div>
+      </div>
+      @if (cargando()) {
+        <app-cargando texto="Cargando agenda…" />
+      } @else if (!horas().length) {
+        <div class="empty">
+          <svg lucideIcon="calendar-x" [size]="28"></svg
+          ><strong>No se pudo determinar tu jornada de consulta</strong>
+        </div>
+      } @else {
+        <div class="table-wrap">
+          <div class="cal" [style.--cols]="dias().length">
+            <div class="cal-h"></div>
+            @for (d of dias(); track d.iso) {
+              <div class="cal-h">
+                <span class="eyebrow">{{ d.corto }}</span
+                ><strong>{{ d.num }}</strong>
+              </div>
+            }
+            @for (h of horas(); track h) {
+              <div class="cal-t mono">{{ h }}</div>
+              @for (d of dias(); track d.iso) {
+                @let c = celda(d.iso, h);
+                <button
+                  class="cell"
+                  type="button"
+                  [class.seg]="c.tipo === 'SEGUIMIENTO'"
+                  [class.pv]="c.tipo === 'PRIMERA_VEZ'"
+                  [class.na]="c.tipo === 'no-disponible'"
+                  [class.sel]="seleccion() === c.inicio"
+                  [attr.aria-disabled]="c.tipo !== 'libre'"
+                  (click)="elegir(c)"
+                  [attr.aria-label]="
+                    d.corto +
+                    ' ' +
+                    d.num +
+                    ' ' +
+                    h +
+                    (c.tipo === 'libre'
+                      ? ' libre'
+                      : c.texto
+                        ? ' ocupado: ' + c.texto
+                        : ' no disponible')
+                  "
+                >
+                  @if (c.texto) {
+                    <span class="who">{{ c.texto }}</span>
+                  } @else if (seleccion() === c.inicio) {
+                    <span class="who"><svg lucideIcon="check" [size]="13"></svg>Seleccionado</span>
+                  } @else {
+                    <span class="plus"><svg lucideIcon="plus" [size]="13"></svg></span>
+                  }
+                </button>
+              }
+            }
+          </div>
+        </div>
+      }
+    </section>
+
+    <form class="card" (submit)="$event.preventDefault(); agendar()" novalidate>
+      <div class="card-head">
+        <h3><svg lucideIcon="calendar-plus"></svg>Nueva cita de seguimiento</h3>
+      </div>
+      <div class="card-body stack">
+        <div
+          class="alert"
+          [class.ok]="seleccion()"
+          [class.info]="!seleccion()"
+          [class.danger]="intento() && !seleccion()"
+        >
+          <svg lucideIcon="calendar-clock"></svg>
+          <div>
+            <strong>Bloque de 30 minutos</strong>
+            <p>{{ textoSeleccion() }}</p>
+          </div>
+        </div>
+        <div class="field">
+          <label for="paciente">Paciente <span class="req">*</span></label>
+          <select
+            id="paciente"
+            class="input"
+            name="paciente"
+            [ngModel]="pacienteId()"
+            (ngModelChange)="pacienteId.set(+$event)"
+            [class.invalid]="intento() && !pacienteId()"
+          >
+            <option [ngValue]="0">Selecciona un paciente</option>
+            @for (pac of pacientes.value(); track pac.id_paciente) {
+              <option [ngValue]="pac.id_paciente">{{ pac.nombre }} · {{ pac.curp }}</option>
+            }
+          </select>
+          <span class="help"
+            >Solo puedes agendar seguimiento a pacientes que ya atendiste en una consulta
+            firmada.</span
+          >
+        </div>
+        @if (p) {
+          <dl class="dl" style="grid-template-columns: 1fr 1fr">
+            <div>
+              <dt>Última consulta</dt>
+              <dd>
+                @if (expediente.isLoading()) {
+                  Cargando…
+                } @else if (ultimaConsulta(); as u) {
+                  {{ u.fecha | fecha }}
+                  <div class="muted small">{{ u.motivo }}</div>
+                } @else {
+                  Sin consultas
+                }
+              </dd>
+            </div>
+            <div>
+              <dt>Contacto</dt>
+              <dd>
+                {{ p.telefono }}
+                <div class="muted small">{{ p.correo || 'Sin correo' }}</div>
+              </dd>
+            </div>
+          </dl>
+          <a class="btn sm ghost" [routerLink]="['/especialista/expediente', p.id_paciente]"
+            ><svg lucideIcon="folder-open" [size]="14"></svg>Ver expediente</a
+          >
+        }
+        <div class="alert info">
+          <svg lucideIcon="smartphone"></svg>
+          <div>
+            <p>
+              El sistema notifica la cita al paciente por SMS y, si tiene correo, por correo
+              electrónico.
+            </p>
+          </div>
+        </div>
+      </div>
+      <div class="card-foot">
+        <button type="button" class="btn ghost" (click)="seleccion.set(null)">Cancelar</button>
+        <button type="submit" class="btn primary" [disabled]="guardando()">
+          <svg lucideIcon="calendar-plus" [size]="16"></svg>Agendar
+        </button>
+      </div>
+    </form>
+  </div>
+</div>

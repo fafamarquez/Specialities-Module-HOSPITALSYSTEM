@@ -1,0 +1,196 @@
+<div class="page">
+  <div class="page-head">
+    <div class="titles">
+      <div class="crumbs">
+        <span>Catálogos</span><svg lucideIcon="chevron-right" [size]="12"></svg
+        ><span>Procedimientos y tarifas</span>
+      </div>
+      <h1>Procedimientos quirúrgicos y tarifas</h1>
+      <p class="muted">
+        Duración estimada y tarifa vigente de cada procedimiento. El sistema usa la duración para
+        asignar el quirófano.
+      </p>
+    </div>
+    <div class="actions">
+      <button class="btn primary" (click)="abrir('nuevo')">
+        <svg lucideIcon="plus" [size]="16"></svg>Nuevo procedimiento
+      </button>
+    </div>
+  </div>
+
+  <section class="card">
+    <div class="card-head" style="gap: 12px; flex-wrap: wrap">
+      <div class="input-icon" style="width: min(280px, 100%)">
+        <svg lucideIcon="search" [size]="16"></svg>
+        <input
+          class="input"
+          placeholder="Buscar procedimiento"
+          aria-label="Buscar procedimiento"
+          [ngModel]="q()"
+          (ngModelChange)="q.set($event)"
+        />
+      </div>
+      <select
+        class="input"
+        style="width: min(260px, 100%)"
+        aria-label="Filtrar por especialidad"
+        [ngModel]="filtroEspecialidad()"
+        (ngModelChange)="filtroEspecialidad.set($event)"
+      >
+        <option [ngValue]="0">Todas las especialidades</option>
+        @for (e of especialidades.value(); track e.id_especialidad) {
+          <option [ngValue]="e.id_especialidad">{{ e.nombre }}</option>
+        }
+      </select>
+    </div>
+    @if (procedimientos.isLoading()) {
+      <app-cargando texto="Cargando procedimientos…" />
+    } @else {
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Procedimiento</th>
+              <th>Especialidad</th>
+              <th class="right">Duración</th>
+              <th class="right">Tarifa vigente</th>
+              <th class="right">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (p of filtrados(); track p.id_procedimiento) {
+              <tr>
+                <td><strong>{{ p.nombre }}</strong></td>
+                <td>{{ especialidadDe(p) }}</td>
+                <td class="right num">{{ p.duracion_estimada_min }} min</td>
+                <td class="right num">
+                  @if (p.tarifa_vigente !== null) {
+                    <strong>{{ p.tarifa_vigente | mxn }}</strong>
+                  } @else {
+                    <span class="badge warn">Sin tarifa</span>
+                  }
+                </td>
+                <td class="right">
+                  <button class="btn sm" (click)="abrir(p)">
+                    <svg lucideIcon="receipt" [size]="14"></svg>Nueva tarifa
+                  </button>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5">
+                  <div class="empty">
+                    <svg lucideIcon="scissors" [size]="28"></svg>No hay procedimientos que
+                    coincidan.
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</div>
+
+@if (dialogo(); as d) {
+  <div class="overlay" (click)="cerrar()">
+    <form
+      class="dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="dlg-p"
+      (click)="$event.stopPropagation()"
+      (submit)="$event.preventDefault(); guardar()"
+      novalidate
+    >
+      <div class="card-head">
+        <h3 id="dlg-p">
+          @if (d === 'nuevo') {
+            <svg lucideIcon="plus"></svg>Nuevo procedimiento
+          } @else {
+            <svg lucideIcon="receipt"></svg>Nueva tarifa · {{ d.nombre }}
+          }
+        </h3>
+      </div>
+      <div class="card-body form-grid">
+        @if (d === 'nuevo') {
+          <div class="field full">
+            <label for="p-nom">Nombre <span class="req">*</span></label>
+            <input
+              id="p-nom"
+              class="input"
+              name="nombre"
+              maxlength="120"
+              [(ngModel)]="f.nombre"
+              [class.invalid]="invalido('nombre')"
+              autocomplete="off"
+            />
+          </div>
+          <div class="field">
+            <label for="p-esp">Especialidad <span class="req">*</span></label>
+            <select
+              id="p-esp"
+              class="input"
+              name="esp"
+              [(ngModel)]="f.idEspecialidad"
+              [class.invalid]="invalido('especialidad')"
+            >
+              <option [ngValue]="0">Selecciona</option>
+              @for (e of especialidades.value(); track e.id_especialidad) {
+                @if (e.activa) {
+                  <option [ngValue]="e.id_especialidad">{{ e.nombre }}</option>
+                }
+              }
+            </select>
+          </div>
+          <div class="field">
+            <label for="p-dur">Duración estimada (min) <span class="req">*</span></label>
+            <input
+              id="p-dur"
+              type="number"
+              class="input num"
+              name="dur"
+              [min]="duracionMin"
+              [max]="duracionMax"
+              step="15"
+              [(ngModel)]="f.duracion"
+              [class.invalid]="invalido('duracion')"
+            />
+            <span class="help">De {{ duracionMin }} a {{ duracionMax }} minutos.</span>
+          </div>
+        }
+        <div class="field">
+          <label for="p-monto">Tarifa (MXN) <span class="req">*</span></label>
+          <input
+            id="p-monto"
+            type="number"
+            class="input num"
+            name="monto"
+            min="0.01"
+            step="0.01"
+            [(ngModel)]="f.monto"
+            [class.invalid]="invalido('monto')"
+          />
+        </div>
+        <div class="field">
+          <label for="p-desde">Vigente desde <span class="req">*</span></label>
+          <input
+            id="p-desde"
+            type="date"
+            class="input"
+            name="desde"
+            [(ngModel)]="f.vigenteDesde"
+            [class.invalid]="invalido('vigencia')"
+          />
+        </div>
+      </div>
+      <div class="card-foot">
+        <button type="button" class="btn ghost" (click)="cerrar()">Cancelar</button>
+        <button type="submit" class="btn primary" [disabled]="guardando()">
+          <svg lucideIcon="save" [size]="16"></svg>Guardar
+        </button>
+      </div>
+    </form>
+  </div>
+}

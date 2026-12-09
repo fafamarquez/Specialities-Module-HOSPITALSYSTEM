@@ -1,0 +1,113 @@
+<div class="page">
+  <div class="page-head">
+    <div class="titles">
+      <span class="eyebrow">{{ detalle() }}</span>
+      <h1>Hola, {{ nombre() }}</h1>
+      <p class="muted">Consulta tus citas de especialidad programadas y las que ya se realizaron.</p>
+    </div>
+  </div>
+
+  @for (c of reasignadas(); track c.id_cita) {
+    <div class="alert warn">
+      <svg lucideIcon="refresh-cw"></svg>
+      <div>
+        <strong>Tu cita del {{ c.inicio | fecha: 'larga' }} cambió de médico</strong>
+        <p>
+          Tu médico no estará disponible ese día; ahora te atiende {{ c.medico }} a la misma hora.
+          Si prefieres otra fecha, usa el enlace que te enviamos por SMS o correo.
+        </p>
+      </div>
+    </div>
+  }
+
+  <h2>Próximas citas</h2>
+  @if (citas.isLoading()) {
+    <section class="card"><app-cargando texto="Cargando tus citas…" /></section>
+  } @else if (!proximas().length) {
+    <section class="card">
+      <div class="empty">
+        <svg lucideIcon="calendar-days" [size]="28"></svg>
+        <strong>No tienes citas próximas</strong>
+        <span>Cuando se agende una cita de especialidad aparecerá aquí.</span>
+      </div>
+    </section>
+  } @else {
+    <div class="grid cols-2">
+      @for (c of proximas(); track c.id_cita) {
+        <article class="card">
+          <div class="card-body row" style="align-items: flex-start; flex-wrap: nowrap; gap: 16px">
+            <div class="date-box">
+              <span class="eyebrow">{{ c.mes }}</span>
+              <strong>{{ c.dia }}</strong>
+            </div>
+            <div class="stack-sm" style="flex: 1; min-width: 0; gap: 4px">
+              <div class="row between">
+                <h3>{{ c.especialidad }}</h3>
+                <span [class]="c.estado | estado">{{ c.estado | etiqueta }}</span>
+              </div>
+              <span class="small">{{ c.medico }} · {{ c.tipo | etiqueta }}</span>
+              <span class="small muted row" style="gap: 4px"
+                ><svg lucideIcon="clock" [size]="13"></svg>{{ c.inicio | fecha: 'soloHora' }} h ·
+                folio <span class="mono">{{ c.id_cita }}</span></span
+              >
+            </div>
+          </div>
+        </article>
+      }
+    </div>
+    <p class="small muted row" style="gap: 6px">
+      <svg lucideIcon="smartphone" [size]="14"></svg>Para cambiar la fecha usa el enlace de
+      reprogramación que llega por SMS o correo con cada confirmación.
+    </p>
+  }
+
+  <section class="card">
+    <div class="card-head">
+      <h3><svg lucideIcon="clipboard-list"></svg>Historial</h3>
+      <div class="segmented">
+        @for (f of filtros; track f.valor) {
+          <button [class.on]="filtro() === f.valor" (click)="filtro.set(f.valor)">
+            {{ f.etiqueta }}
+          </button>
+        }
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Especialidad</th>
+            <th>Médico</th>
+            <th>Tipo</th>
+            <th>Estado</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (c of historial(); track c.id_cita) {
+            <tr>
+              <td class="num">
+                {{ c.inicio | fecha }} ·
+                <span class="mono">{{ c.inicio | fecha: 'soloHora' }}</span>
+              </td>
+              <td>{{ c.especialidad }}</td>
+              <td>{{ c.medico }}</td>
+              <td>
+                <span [class]="c.tipo | estado">{{ c.tipo | etiqueta }}</span>
+              </td>
+              <td>
+                <span [class]="c.estado | estado">{{ c.estado | etiqueta }}</span>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="5" class="muted small">
+                {{ citas.isLoading() ? 'Cargando…' : 'No hay citas en esta vista.' }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>

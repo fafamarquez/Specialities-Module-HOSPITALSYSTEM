@@ -1,0 +1,80 @@
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+.steps li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+.steps li span {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--border-strong);
+  font-size: 0.78rem;
+}
+.steps li.on {
+  color: var(--text);
+}
+.steps li.on span {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.steps li.done span {
+  background: var(--primary);
+  color: var(--primary-ink);
+}
+.progress.bad > span {
+  background: var(--danger);
+}
+.vig {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 14px;
+}
+.slot-day {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.chip {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+.chip:hover:not(:disabled) {
+  border-color: var(--primary);
+}
+.chip.on {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-ink);
+}
+.ok-ring {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--ok-soft);
+  color: var(--ok);
+}

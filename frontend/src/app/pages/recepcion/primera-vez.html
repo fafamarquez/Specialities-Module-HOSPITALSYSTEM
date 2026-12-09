@@ -1,0 +1,524 @@
+<div class="page">
+  <div class="page-head">
+    <div class="titles">
+      <div class="crumbs">
+        <span>Consulta externa</span><svg lucideIcon="chevron-right" [size]="12"></svg
+        ><span>Cita de primera vez</span>
+      </div>
+      <h1>Agendar cita de primera vez</h1>
+      <p class="muted">
+        La primera consulta de especialidad requiere un pase de referencia de Medicina General
+        vigente ({{ vigenciaDias }} días naturales desde su emisión).
+      </p>
+    </div>
+    @if (cita()) {
+      <div class="actions">
+        <button class="btn primary" (click)="nuevaCita()">
+          <svg lucideIcon="calendar-plus" [size]="16"></svg>Agendar otra cita
+        </button>
+      </div>
+    }
+  </div>
+
+  <ol class="steps">
+    <li [class.on]="paso() >= 1" [class.done]="paso() > 1">
+      <span>1</span>Validar pase de referencia
+    </li>
+    <li [class.on]="paso() >= 2" [class.done]="paso() > 2">
+      <span>2</span>Elegir médico y horario
+    </li>
+    <li [class.on]="paso() >= 3"><span>3</span>Confirmación</li>
+  </ol>
+
+  <div class="grid split">
+    <div class="stack">
+      <section class="card">
+        <div class="card-head">
+          <h3><svg lucideIcon="file-text"></svg>Pase de referencia</h3>
+        </div>
+        <form class="card-body stack" (submit)="$event.preventDefault(); verificar()">
+          <div class="row" style="align-items: flex-end">
+            <div class="field" style="flex: 1; min-width: 220px">
+              <label for="folio">Folio del pase</label>
+              <div class="input-icon">
+                <svg lucideIcon="search" [size]="16"></svg>
+                <input
+                  id="folio"
+                  class="input mono"
+                  name="folio"
+                  maxlength="20"
+                  [(ngModel)]="folio"
+                  placeholder="Folio de Medicina General"
+                  autocomplete="off"
+                  [disabled]="!!cita() || capturando()"
+                />
+              </div>
+            </div>
+            <button
+              class="btn primary"
+              type="submit"
+              [disabled]="buscando() || !!cita() || capturando()"
+            >
+              <svg lucideIcon="shield-check" [size]="16"></svg
+              >{{ buscando() ? 'Verificando…' : 'Verificar' }}
+            </button>
+          </div>
+        </form>
+
+        @if (noEncontrado() && !capturando()) {
+          <div class="card-body" style="padding-top: 0">
+            <div class="alert warn">
+              <svg lucideIcon="circle-alert"></svg>
+              <div>
+                <strong>No encontramos ese folio</strong>
+                <p>
+                  Medicina General no ha enviado ese pase. Si el paciente trae el pase físico,
+                  captúralo para continuar.
+                </p>
+                <button class="btn sm" (click)="abrirCaptura()">
+                  <svg lucideIcon="file-plus" [size]="14"></svg>Capturar pase físico
+                </button>
+              </div>
+            </div>
+          </div>
+        }
+
+        @if (capturando()) {
+          <hr class="divider" />
+          <form class="stack" (submit)="$event.preventDefault(); guardarCaptura()" novalidate>
+            <fieldset
+              class="card-body form-grid"
+              [disabled]="guardandoCaptura()"
+              style="border: 0; margin: 0; min-width: 0"
+            >
+              <div class="field full">
+                <span class="eyebrow">Datos del pase · folio {{ folio }}</span>
+              </div>
+              <div class="field">
+                <label for="cap-esp">Especialidad <span class="req">*</span></label>
+                <select
+                  id="cap-esp"
+                  class="input"
+                  name="cap-esp"
+                  [(ngModel)]="cap.idEspecialidad"
+                  [class.invalid]="invalidoCaptura('especialidad')"
+                >
+                  <option [ngValue]="0">Selecciona la especialidad</option>
+                  @for (e of activas(); track e.id_especialidad) {
+                    <option [ngValue]="e.id_especialidad">{{ e.nombre }}</option>
+                  }
+                </select>
+              </div>
+              <div class="field">
+                <label for="cap-emi">Fecha de emisión <span class="req">*</span></label>
+                <input
+                  id="cap-emi"
+                  type="date"
+                  class="input"
+                  name="cap-emi"
+                  [max]="hoy"
+                  [(ngModel)]="cap.emision"
+                  [class.invalid]="invalidoCaptura('emision')"
+                />
+              </div>
+              <div class="field full">
+                <label for="cap-mg">Médico general que refiere <span class="req">*</span></label>
+                <input
+                  id="cap-mg"
+                  class="input"
+                  name="cap-mg"
+                  maxlength="120"
+                  [(ngModel)]="cap.medicoGeneral"
+                  [class.invalid]="invalidoCaptura('medicoGeneral')"
+                />
+              </div>
+              <div class="field full">
+                <label for="cap-mot">Motivo de la referencia <span class="req">*</span></label>
+                <textarea
+                  id="cap-mot"
+                  class="input"
+                  rows="2"
+                  name="cap-mot"
+                  maxlength="500"
+                  [(ngModel)]="cap.motivo"
+                  [class.invalid]="invalidoCaptura('motivo')"
+                ></textarea>
+              </div>
+
+              <div class="field full">
+                <span class="eyebrow">Paciente</span>
+              </div>
+              <div class="field full">
+                <label for="cap-curp">CURP <span class="req">*</span></label>
+                <div class="row" style="gap: 8px; flex-wrap: nowrap">
+                  <input
+                    id="cap-curp"
+                    class="input mono"
+                    name="cap-curp"
+                    maxlength="18"
+                    style="flex: 1"
+                    [(ngModel)]="curp"
+                    [class.invalid]="invalidoCaptura('curp')"
+                  />
+                  <button
+                    type="button"
+                    class="btn"
+                    (click)="buscarPaciente()"
+                    [disabled]="buscandoPaciente()"
+                  >
+                    <svg lucideIcon="search" [size]="16"></svg>Buscar
+                  </button>
+                </div>
+                @if (invalidoCaptura('curp')) {
+                  <span class="error"
+                    ><svg lucideIcon="circle-alert" [size]="13"></svg>Escribe una CURP válida de 18
+                    caracteres y búscala.</span
+                  >
+                }
+              </div>
+              @if (curpConsultada() && curpConsultada() === curp) {
+                @if (pacienteExistente(); as p) {
+                  <div class="field full">
+                    <div class="alert ok">
+                      <svg lucideIcon="user-check"></svg>
+                      <div>
+                        <strong>{{ nombreCompleto(p) }}</strong>
+                        <p>Paciente ya registrado · Tel. {{ p.telefono }}</p>
+                      </div>
+                    </div>
+                  </div>
+                } @else {
+                  <div class="field full">
+                    <span class="help">Paciente nuevo: captura sus datos.</span>
+                  </div>
+                  <div class="field">
+                    <label for="pac-nom">Nombre(s) <span class="req">*</span></label>
+                    <input
+                      id="pac-nom"
+                      class="input"
+                      name="pac-nom"
+                      maxlength="60"
+                      [(ngModel)]="pac.nombres"
+                      [class.invalid]="invalidoCaptura('nombres')"
+                    />
+                  </div>
+                  <div class="field">
+                    <label for="pac-ap1">Primer apellido <span class="req">*</span></label>
+                    <input
+                      id="pac-ap1"
+                      class="input"
+                      name="pac-ap1"
+                      maxlength="40"
+                      [(ngModel)]="pac.primer_apellido"
+                      [class.invalid]="invalidoCaptura('apellido')"
+                    />
+                  </div>
+                  <div class="field">
+                    <label for="pac-ap2">Segundo apellido</label>
+                    <input
+                      id="pac-ap2"
+                      class="input"
+                      name="pac-ap2"
+                      maxlength="40"
+                      [(ngModel)]="pac.segundo_apellido"
+                    />
+                  </div>
+                  <div class="field">
+                    <label for="pac-nac">Fecha de nacimiento <span class="req">*</span></label>
+                    <input
+                      id="pac-nac"
+                      type="date"
+                      class="input"
+                      name="pac-nac"
+                      [max]="hoy"
+                      [(ngModel)]="pac.fecha_nacimiento"
+                      [class.invalid]="invalidoCaptura('nacimiento')"
+                    />
+                  </div>
+                  <div class="field">
+                    <label for="pac-sexo">Sexo <span class="req">*</span></label>
+                    <select id="pac-sexo" class="input" name="pac-sexo" [(ngModel)]="pac.sexo">
+                      <option value="M">Mujer</option>
+                      <option value="H">Hombre</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="pac-tel">Teléfono <span class="req">*</span></label>
+                    <input
+                      id="pac-tel"
+                      class="input"
+                      name="pac-tel"
+                      inputmode="numeric"
+                      maxlength="15"
+                      [(ngModel)]="pac.telefono"
+                      [class.invalid]="invalidoCaptura('telefono')"
+                    />
+                    <span class="help">10 a 15 dígitos; ahí llegan la confirmación y el enlace.</span>
+                  </div>
+                  <div class="field full">
+                    <label for="pac-mail">Correo</label>
+                    <input
+                      id="pac-mail"
+                      type="email"
+                      class="input"
+                      name="pac-mail"
+                      [(ngModel)]="pac.correo"
+                      [class.invalid]="invalidoCaptura('correo')"
+                    />
+                  </div>
+                }
+              }
+            </fieldset>
+            <div class="card-foot">
+              <button type="button" class="btn ghost" (click)="capturando.set(false)">
+                Cancelar
+              </button>
+              <button type="submit" class="btn primary" [disabled]="guardandoCaptura()">
+                <svg lucideIcon="save" [size]="16"></svg>Registrar pase
+              </button>
+            </div>
+          </form>
+        }
+
+        @if (referencia(); as r) {
+          <hr class="divider" />
+          <div class="card-body stack">
+            <div class="row between">
+              <div class="person">
+                <div class="avatar">{{ nombreCompleto(r.paciente) | iniciales }}</div>
+                <div>
+                  <div class="name">{{ nombreCompleto(r.paciente) }}</div>
+                  <div class="sub mono">{{ r.paciente.curp }}</div>
+                </div>
+              </div>
+              @if (r.utilizada) {
+                <span class="badge plain">Utilizado</span>
+              } @else {
+                <span [class]="r.vigente ? 'badge ok' : 'badge danger'">{{
+                  r.vigente ? 'Vigente' : 'Vencido'
+                }}</span>
+              }
+            </div>
+            <dl class="dl">
+              <div>
+                <dt>Folio</dt>
+                <dd class="mono">{{ r.folio }}</dd>
+              </div>
+              <div>
+                <dt>Especialidad</dt>
+                <dd>{{ especialidad()?.nombre ?? '-' }}</dd>
+              </div>
+              <div>
+                <dt>Emitido por</dt>
+                <dd>{{ r.medico_general }}</dd>
+              </div>
+              <div>
+                <dt>Fecha de emisión</dt>
+                <dd>{{ r.fecha_emision | fecha }}</dd>
+              </div>
+              <div>
+                <dt>Vence</dt>
+                <dd>{{ r.vence_el | fecha }}</dd>
+              </div>
+              <div>
+                <dt>Teléfono</dt>
+                <dd>{{ r.paciente.telefono }}</dd>
+              </div>
+            </dl>
+            <div class="vig">
+              <div class="row between small">
+                <span>Vigencia usada</span
+                ><strong class="num">{{ transcurridos() }} de {{ vigenciaDias }} días</strong>
+              </div>
+              <div class="progress" [class.bad]="!r.vigente">
+                <span [style.width.%]="porcentajeVigencia()"></span>
+              </div>
+            </div>
+            <p class="small"><span class="muted">Motivo:</span> {{ r.motivo }}</p>
+            @if (r.utilizada && !cita()) {
+              <div class="alert warn">
+                <svg lucideIcon="ban"></svg>
+                <div>
+                  <strong>Pase ya utilizado</strong>
+                  <p>Cada pase solo es válido para una cita de primera vez.</p>
+                </div>
+              </div>
+            } @else if (!r.vigente && !cita()) {
+              <div class="alert danger">
+                <svg lucideIcon="ban"></svg>
+                <div>
+                  <strong>No se puede agendar</strong>
+                  <p>
+                    El pase venció el {{ r.vence_el | fecha }}. El paciente necesita una nueva
+                    referencia de Medicina General.
+                  </p>
+                </div>
+              </div>
+            } @else if (paso() === 1) {
+              <div class="row" style="justify-content: flex-end">
+                <button class="btn primary" (click)="paso.set(2)">
+                  Continuar<svg lucideIcon="arrow-right" [size]="16"></svg>
+                </button>
+              </div>
+            }
+          </div>
+        }
+      </section>
+
+      @if (paso() >= 2 && referencia(); as r) {
+        <section class="card">
+          <div class="card-head">
+            <h3>
+              <svg lucideIcon="calendar-days"></svg>Médico y horario ·
+              {{ especialidad()?.nombre ?? '' }}
+            </h3>
+          </div>
+          <div class="card-body stack">
+            @if (medicos.isLoading()) {
+              <app-cargando texto="Cargando médicos…" />
+            } @else if (!medicos.value().length) {
+              <div class="alert warn">
+                <svg lucideIcon="triangle-alert"></svg>
+                <div>
+                  <strong>Sin médicos disponibles</strong>
+                  <p>No hay especialistas activos en esta especialidad.</p>
+                </div>
+              </div>
+            } @else {
+              <div class="field">
+                <label for="med">Médico especialista</label>
+                <select
+                  id="med"
+                  class="input"
+                  [ngModel]="idMedico()"
+                  (ngModelChange)="idMedico.set($event)"
+                  [disabled]="!!cita()"
+                >
+                  @for (m of medicos.value(); track m.id_medico) {
+                    <option [ngValue]="m.id_medico">
+                      {{ m.nombre }} · jornada {{ m.jornada | etiqueta }}
+                    </option>
+                  }
+                </select>
+              </div>
+              @if (disponibilidad.isLoading()) {
+                <app-cargando texto="Buscando horarios disponibles…" />
+              } @else {
+                <div class="slots">
+                  @for (d of dias(); track d.fecha) {
+                    <div class="slot-day">
+                      <span class="eyebrow">{{ d.etiqueta }}</span>
+                      <div class="row">
+                        @for (b of d.bloques; track b) {
+                          <button
+                            type="button"
+                            class="chip mono"
+                            [class.on]="bloque() === b"
+                            (click)="bloque.set(b)"
+                            [disabled]="!!cita()"
+                          >
+                            {{ horaDe(b) }}
+                          </button>
+                        }
+                      </div>
+                    </div>
+                  } @empty {
+                    <span class="muted small"
+                      >El médico no tiene horarios libres en los próximos 14 días. Elige otro
+                      médico.</span
+                    >
+                  }
+                </div>
+              }
+            }
+          </div>
+          @if (!cita() && medicos.value().length) {
+            <div class="card-foot">
+              <button
+                class="btn primary"
+                (click)="confirmar()"
+                [disabled]="confirmando() || !bloque()"
+              >
+                <svg lucideIcon="calendar-plus" [size]="16"></svg>Confirmar cita
+              </button>
+            </div>
+          }
+        </section>
+      }
+    </div>
+
+    <aside class="stack">
+      @if (cita(); as c) {
+        <section class="card done-card">
+          <div class="card-body stack" style="align-items: center; text-align: center">
+            <div class="ok-ring"><svg lucideIcon="circle-check" [size]="34"></svg></div>
+            <h2>Cita agendada</h2>
+            <p class="muted">
+              Folio <span class="mono">{{ c.id_cita }}</span>
+            </p>
+            <dl class="dl" style="text-align: left; width: 100%">
+              @if (referencia(); as r) {
+                <div>
+                  <dt>Paciente</dt>
+                  <dd>{{ nombreCompleto(r.paciente) }}</dd>
+                </div>
+              }
+              <div>
+                <dt>Médico</dt>
+                <dd>{{ c.medico }}</dd>
+              </div>
+              <div>
+                <dt>Especialidad</dt>
+                <dd>{{ c.especialidad }}</dd>
+              </div>
+              <div>
+                <dt>Horario</dt>
+                <dd>{{ c.inicio | fecha: 'larga' }}, {{ c.inicio | fecha: 'soloHora' }} h</dd>
+              </div>
+            </dl>
+            <div class="alert ok" style="width: 100%">
+              <svg lucideIcon="smartphone"></svg>
+              <div>
+                <strong>Confirmación enviada</strong>
+                <p>El paciente recibe la cita y un enlace para reprogramarla si lo necesita.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+      } @else {
+        <section class="card">
+          <div class="card-head">
+            <h3><svg lucideIcon="info"></svg>Reglas de la cita de primera vez</h3>
+          </div>
+          <div class="card-body stack-sm small">
+            <div class="row" style="align-items: flex-start; flex-wrap: nowrap">
+              <svg lucideIcon="check" [size]="16" style="color: var(--ok); flex: none"></svg
+              ><span
+                >El pase debe estar emitido por Medicina General para la misma especialidad.</span
+              >
+            </div>
+            <div class="row" style="align-items: flex-start; flex-wrap: nowrap">
+              <svg lucideIcon="check" [size]="16" style="color: var(--ok); flex: none"></svg
+              ><span>Vigencia máxima de {{ vigenciaDias }} días naturales desde su emisión.</span>
+            </div>
+            <div class="row" style="align-items: flex-start; flex-wrap: nowrap">
+              <svg lucideIcon="check" [size]="16" style="color: var(--ok); flex: none"></svg
+              ><span>Cada pase solo puede usarse para una cita.</span>
+            </div>
+            <div class="row" style="align-items: flex-start; flex-wrap: nowrap">
+              <svg lucideIcon="check" [size]="16" style="color: var(--ok); flex: none"></svg
+              ><span
+                >Consultas de 30 minutos, de lunes a viernes, de 9:00 a 14:00 y de 15:00 a
+                20:00.</span
+              >
+            </div>
+            <div class="row" style="align-items: flex-start; flex-wrap: nowrap">
+              <svg lucideIcon="check" [size]="16" style="color: var(--ok); flex: none"></svg
+              ><span>Las citas de seguimiento las agenda directamente el especialista.</span>
+            </div>
+          </div>
+        </section>
+      }
+    </aside>
+  </div>
+</div>

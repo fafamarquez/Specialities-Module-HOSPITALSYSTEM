@@ -1,0 +1,336 @@
+@let h = honorarios.value();
+<div class="page">
+  <div class="page-head">
+    <div class="titles">
+      <div class="crumbs">
+        <span>Órdenes</span><svg lucideIcon="chevron-right" [size]="12"></svg
+        ><span>Hospitalización</span>
+      </div>
+      <h1>Hospitalización</h1>
+      <p class="muted">
+        Emite órdenes de internamiento, autoriza el alta en piso de tus pacientes y consulta tus
+        honorarios por estancia.
+      </p>
+    </div>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button
+      role="tab"
+      [attr.aria-selected]="tab() === 'orden'"
+      [class.on]="tab() === 'orden'"
+      (click)="tab.set('orden')"
+    >
+      <svg lucideIcon="file-plus" [size]="16"></svg>Orden y pacientes internados
+    </button>
+    <button
+      role="tab"
+      [attr.aria-selected]="tab() === 'honorarios'"
+      [class.on]="tab() === 'honorarios'"
+      (click)="tab.set('honorarios')"
+    >
+      <svg lucideIcon="wallet" [size]="16"></svg>Honorarios por estancia
+    </button>
+  </div>
+
+  @if (tab() === 'orden') {
+    <div class="grid split">
+      <form class="card" (submit)="$event.preventDefault(); emitir()" novalidate>
+        <div class="card-head">
+          <h3><svg lucideIcon="bed-double"></svg>Orden de hospitalización</h3>
+        </div>
+        <fieldset
+          class="card-body form-grid"
+          [disabled]="emitiendo()"
+          style="border: 0; margin: 0; min-width: 0"
+        >
+          @if (emitida(); as o) {
+            <div class="alert ok full">
+              <svg lucideIcon="circle-check"></svg>
+              <div>
+                <strong>Orden {{ o.folio }} emitida</strong>
+                <p>{{ o.mensaje }}</p>
+              </div>
+            </div>
+          }
+          <div class="field full">
+            <label for="pac">Paciente <span class="req">*</span></label>
+            <select
+              id="pac"
+              class="input"
+              name="pac"
+              [ngModel]="idPaciente()"
+              (ngModelChange)="idPaciente.set($event)"
+              [class.invalid]="invalido('paciente')"
+            >
+              <option [ngValue]="0">Selecciona un paciente</option>
+              @for (p of pacientes.value(); track p.id_paciente) {
+                <option [ngValue]="p.id_paciente">{{ p.nombre }} · {{ p.curp }}</option>
+              }
+            </select>
+            <span class="help">Un paciente solo puede tener una orden activa a la vez.</span>
+          </div>
+          <div class="field full">
+            <label for="dx">Diagnóstico de ingreso (CIE-10) <span class="req">*</span></label>
+            <app-selector-cie10
+              idCampo="dx"
+              [multiple]="false"
+              [(seleccion)]="diagnostico"
+              [invalido]="invalido('dx')"
+            />
+          </div>
+          <div class="field full">
+            <label for="motivo">Motivo <span class="req">*</span></label>
+            <textarea
+              id="motivo"
+              class="input"
+              rows="2"
+              name="motivo"
+              maxlength="500"
+              [(ngModel)]="motivo"
+              [class.invalid]="invalido('motivo')"
+            ></textarea>
+          </div>
+          <div class="field full">
+            <label for="ind">Indicaciones médicas <span class="req">*</span></label>
+            <textarea
+              id="ind"
+              class="input"
+              rows="4"
+              name="ind"
+              [(ngModel)]="indicaciones"
+              [class.invalid]="invalido('indicaciones')"
+              placeholder="Monitoreo, reposo, dieta, medicamentos y estudios"
+            ></textarea>
+          </div>
+        </fieldset>
+        <div class="card-foot">
+          <button type="submit" class="btn primary" [disabled]="emitiendo()">
+            <svg lucideIcon="send" [size]="16"></svg>Emitir orden
+          </button>
+        </div>
+      </form>
+      <aside class="stack">
+        <div class="alert info">
+          <svg lucideIcon="info"></svg>
+          <div>
+            <strong>¿Qué pasa al emitir?</strong>
+            <p>
+              La orden llega al Módulo de Hospitalización, que asigna la cama y registra el
+              ingreso. El egreso solo procede con tu alta en piso.
+            </p>
+          </div>
+        </div>
+        <section class="card">
+          <div class="card-head">
+            <h3><svg lucideIcon="bed-double"></svg>Mis pacientes internados</h3>
+          </div>
+          <div class="list">
+            @for (e of internados(); track e.id_estancia) {
+              <div class="list-item">
+                <div class="avatar">{{ e.paciente | iniciales }}</div>
+                <div class="main">
+                  <div class="title">{{ e.paciente }}</div>
+                  <div class="sub">Ingreso {{ e.ingreso | fecha }} · día {{ e.dias }}</div>
+                </div>
+                <button class="btn sm" (click)="abrirAlta(e)">
+                  <svg lucideIcon="file-signature" [size]="14"></svg>Alta en piso
+                </button>
+              </div>
+            } @empty {
+              <div class="empty small">
+                {{ honorarios.isLoading() ? 'Cargando…' : 'Sin pacientes internados.' }}
+              </div>
+            }
+          </div>
+        </section>
+      </aside>
+    </div>
+  } @else {
+    <form
+      class="row"
+      style="gap: 12px; align-items: flex-end; flex-wrap: wrap"
+      (submit)="$event.preventDefault(); consultarHonorarios()"
+    >
+      <div class="field">
+        <label for="desde">Desde</label>
+        <input id="desde" type="date" class="input" name="desde" [(ngModel)]="desde" />
+      </div>
+      <div class="field">
+        <label for="hasta">Hasta</label>
+        <input id="hasta" type="date" class="input" name="hasta" [(ngModel)]="hasta" />
+      </div>
+      <button type="submit" class="btn"><svg lucideIcon="search" [size]="16"></svg>Consultar</button>
+    </form>
+    @if (honorarios.isLoading()) {
+      <section class="card"><app-cargando texto="Calculando honorarios…" /></section>
+    } @else if (h) {
+      <div class="grid cols-3">
+        <div class="card stat">
+          <div class="ico"><svg lucideIcon="bed-double"></svg></div>
+          <div>
+            <div class="value">{{ h.estancias.length }}</div>
+            <div class="label">Estancias en el periodo</div>
+            <div class="hint">{{ h.desde | fecha }} al {{ h.hasta | fecha }}</div>
+          </div>
+        </div>
+        <div class="card stat">
+          <div class="ico violet"><svg lucideIcon="wallet"></svg></div>
+          <div>
+            <div class="value">{{ h.total | mxn }}</div>
+            <div class="label">Honorarios</div>
+            <div class="hint">Por ciclos de hasta 3 días de estancia</div>
+          </div>
+        </div>
+        <div class="card stat">
+          <div class="ico info"><svg lucideIcon="receipt"></svg></div>
+          <div>
+            <div class="value">{{ h.total_cama | mxn }}</div>
+            <div class="label">Cargo de cama</div>
+            <div class="hint">Informativo, se cobra aparte</div>
+          </div>
+        </div>
+      </div>
+      <section class="card">
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Paciente</th>
+                <th>Estancia</th>
+                <th class="right">Días</th>
+                <th class="right">Ciclos</th>
+                <th class="right">Por ciclo</th>
+                <th class="right">Honorarios</th>
+                <th class="right">Cama</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (e of h.estancias; track e.id_estancia) {
+                <tr>
+                  <td>
+                    <strong>{{ e.paciente }}</strong>
+                    @if (e.en_curso) {
+                      <div><span class="badge info">Internado</span></div>
+                    }
+                  </td>
+                  <td class="num">
+                    {{ e.ingreso | fecha }} al {{ e.egreso ? (e.egreso | fecha) : 'hoy' }}
+                  </td>
+                  <td class="right num">{{ e.dias }}</td>
+                  <td class="right num">{{ e.ciclos }}</td>
+                  <td class="right num">{{ e.monto_ciclo | mxn }}</td>
+                  <td class="right num">
+                    <strong>{{ e.importe | mxn }}</strong>
+                  </td>
+                  <td class="right num muted">{{ e.cargo_cama | mxn }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="7">
+                    <div class="empty">
+                      <svg lucideIcon="bed-double" [size]="28"></svg>Sin estancias en el periodo.
+                    </div>
+                  </td>
+                </tr>
+              }
+              @if (h.estancias.length) {
+                <tr>
+                  <td colspan="5" class="right"><strong>Total</strong></td>
+                  <td class="right num">
+                    <strong>{{ h.total | mxn }}</strong>
+                  </td>
+                  <td class="right num muted">{{ h.total_cama | mxn }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+  }
+
+  @if (altaDe(); as e) {
+    <div class="overlay" (click)="cerrarAlta()">
+      <form
+        class="dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="alta-t"
+        (click)="$event.stopPropagation()"
+        (submit)="$event.preventDefault(); firmarAlta()"
+      >
+        <div class="card-head">
+          <h3 id="alta-t"><svg lucideIcon="file-signature"></svg>Alta en piso</h3>
+        </div>
+        @if (ordenAlta.isLoading()) {
+          <app-cargando texto="Buscando la orden de hospitalización…" />
+        } @else if (ordenAlta.value(); as o) {
+          <div class="card-body stack">
+            <p>
+              <strong>{{ e.paciente }}</strong> · orden <span class="mono">{{ o.folio }}</span> ·
+              ingreso {{ e.ingreso | fecha: 'hora' }}
+            </p>
+            @if (o.alta; as alta) {
+              <div class="alert ok">
+                <svg lucideIcon="circle-check"></svg>
+                <div>
+                  <strong>Alta firmada el {{ alta.firmada_en | fecha: 'hora' }}</strong>
+                  <p>Hospitalización registrará el egreso.</p>
+                </div>
+              </div>
+            } @else {
+              <div class="field">
+                <label for="alta-ind">Indicaciones de egreso <span class="req">*</span></label>
+                <textarea
+                  id="alta-ind"
+                  name="alta-ind"
+                  class="input"
+                  rows="3"
+                  [(ngModel)]="altaIndicaciones"
+                ></textarea>
+              </div>
+              <div class="field">
+                <label for="alta-pwd">Contraseña (firma electrónica) <span class="req">*</span></label>
+                <input
+                  id="alta-pwd"
+                  name="alta-pwd"
+                  class="input"
+                  type="password"
+                  autocomplete="current-password"
+                  [(ngModel)]="altaContrasena"
+                  [class.invalid]="errorAlta()"
+                />
+              </div>
+              @if (errorAlta()) {
+                <span class="error" role="alert"
+                  ><svg lucideIcon="circle-alert" [size]="13"></svg>{{ errorAlta() }}</span
+                >
+              }
+            }
+          </div>
+          <div class="card-foot">
+            <button type="button" class="btn ghost" (click)="cerrarAlta()">
+              {{ o.alta ? 'Cerrar' : 'Cancelar' }}
+            </button>
+            @if (!o.alta) {
+              <button type="submit" class="btn primary" [disabled]="firmando()">
+                <svg lucideIcon="file-signature" [size]="16"></svg>Firmar alta
+              </button>
+            }
+          </div>
+        } @else {
+          <div class="empty small">
+            No se encontró la orden de esta estancia en el expediente del paciente.
+            <a class="btn sm" [routerLink]="['/especialista/expediente', e.id_paciente]"
+              >Ver expediente</a
+            >
+          </div>
+          <div class="card-foot">
+            <button type="button" class="btn ghost" (click)="cerrarAlta()">Cerrar</button>
+          </div>
+        }
+      </form>
+    </div>
+  }
+</div>
