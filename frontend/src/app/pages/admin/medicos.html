@@ -1,0 +1,324 @@
+<div class="page">
+  <div class="page-head">
+    <div class="titles">
+      <div class="crumbs">
+        <span>Personal</span><svg lucideIcon="chevron-right" [size]="12"></svg><span>Médicos</span>
+      </div>
+      <h1>Médicos especialistas</h1>
+      <p class="muted">Alta, edición y baja de los médicos del módulo, con su jornada laboral.</p>
+    </div>
+    <div class="actions">
+      <a class="btn" routerLink="/admin/disponibilidad"
+        ><svg lucideIcon="clock" [size]="16"></svg>Disponibilidad</a
+      >
+      <button class="btn primary" (click)="abrir('nuevo')">
+        <svg lucideIcon="user-plus" [size]="16"></svg>Nuevo médico
+      </button>
+    </div>
+  </div>
+
+  <section class="card">
+    <div class="card-head" style="gap: 12px; flex-wrap: wrap">
+      <div class="input-icon" style="width: min(280px, 100%)">
+        <svg lucideIcon="search" [size]="16"></svg>
+        <input
+          class="input"
+          placeholder="Buscar por nombre o cédula"
+          aria-label="Buscar médico"
+          [ngModel]="q()"
+          (ngModelChange)="q.set($event)"
+        />
+      </div>
+      <select
+        class="input"
+        style="width: min(260px, 100%)"
+        aria-label="Filtrar por especialidad"
+        [ngModel]="esp()"
+        (ngModelChange)="esp.set($event)"
+      >
+        <option [ngValue]="0">Todas las especialidades</option>
+        @for (e of especialidades.value(); track e.id_especialidad) {
+          <option [ngValue]="e.id_especialidad">{{ e.nombre }}</option>
+        }
+      </select>
+      <label class="check">
+        <input type="checkbox" [ngModel]="verBajas()" (ngModelChange)="verBajas.set($event)" />Ver
+        dados de baja
+      </label>
+    </div>
+    @if (medicos.isLoading()) {
+      <app-cargando texto="Cargando médicos…" />
+    } @else {
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Médico</th>
+              <th>Cédula</th>
+              <th>Especialidad</th>
+              <th>Docente</th>
+              <th>Jornada</th>
+              <th>Estado</th>
+              <th class="right">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (m of filtrados(); track m.id_medico) {
+              <tr [style.opacity]="m.activo ? 1 : 0.6">
+                <td>
+                  <div class="person">
+                    <div class="avatar">{{ m.nombre | iniciales }}</div>
+                    <div>
+                      <div class="name">{{ m.nombre }}</div>
+                      <div class="sub">{{ m.correo }}</div>
+                    </div>
+                  </div>
+                </td>
+                <td class="mono">{{ m.cedula_profesional }}</td>
+                <td>{{ m.especialidad }}</td>
+                <td>
+                  @if (m.es_docente) {
+                    <span class="badge info"
+                      ><svg lucideIcon="graduation-cap" [size]="12"></svg>Docente</span
+                    >
+                  } @else {
+                    <span class="muted small">No</span>
+                  }
+                </td>
+                <td class="small">
+                  {{ m.jornada | etiqueta }}
+                  <div class="mono muted">{{ horario(m) }}</div>
+                </td>
+                <td>
+                  @if (m.activo) {
+                    <span class="badge ok">Activo</span>
+                  } @else {
+                    <span class="badge plain">Baja {{ m.fecha_baja | fecha }}</span>
+                  }
+                </td>
+                <td class="right">
+                  @if (m.activo) {
+                    <div class="row" style="justify-content: flex-end; flex-wrap: nowrap">
+                      <a
+                        class="btn sm ghost icon"
+                        routerLink="/admin/disponibilidad"
+                        [queryParams]="{ medico: m.id_medico }"
+                        title="Ausencias y disponibilidad"
+                        [attr.aria-label]="'Disponibilidad de ' + m.nombre"
+                        ><svg lucideIcon="clock" [size]="15"></svg
+                      ></a>
+                      <button
+                        class="btn sm ghost icon"
+                        (click)="abrir(m)"
+                        title="Editar"
+                        [attr.aria-label]="'Editar a ' + m.nombre"
+                      >
+                        <svg lucideIcon="pencil" [size]="15"></svg>
+                      </button>
+                      <button
+                        class="btn sm ghost icon"
+                        (click)="baja.set(m)"
+                        title="Dar de baja"
+                        [attr.aria-label]="'Dar de baja a ' + m.nombre"
+                      >
+                        <svg lucideIcon="trash-2" [size]="15"></svg>
+                      </button>
+                    </div>
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="7">
+                  <div class="empty">
+                    <svg lucideIcon="stethoscope" [size]="28"></svg>No hay médicos que coincidan con
+                    la búsqueda.
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</div>
+
+@if (dialogo(); as d) {
+  <div class="overlay" (click)="cerrarDialogos()">
+    <form
+      class="dialog"
+      style="width: min(720px, 100%)"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="dlg-m"
+      (click)="$event.stopPropagation()"
+      (submit)="$event.preventDefault(); guardar()"
+      novalidate
+    >
+      <div class="card-head">
+        <h3 id="dlg-m">
+          @if (d === 'nuevo') {
+            <svg lucideIcon="user-plus"></svg>Nuevo médico
+          } @else {
+            <svg lucideIcon="pencil"></svg>Editar a {{ d.nombre }}
+          }
+        </h3>
+      </div>
+      <div class="card-body form-grid">
+        <div class="field">
+          <label for="m-nom">Nombre(s) <span class="req">*</span></label>
+          <input id="m-nom" class="input" name="nom" maxlength="60" [(ngModel)]="f.nombres" [class.invalid]="invalido('nombres')" />
+        </div>
+        <div class="field">
+          <label for="m-ap1">Primer apellido <span class="req">*</span></label>
+          <input id="m-ap1" class="input" name="ap1" maxlength="40" [(ngModel)]="f.primer_apellido" [class.invalid]="invalido('apellido')" />
+        </div>
+        <div class="field">
+          <label for="m-ap2">Segundo apellido</label>
+          <input id="m-ap2" class="input" name="ap2" maxlength="40" [(ngModel)]="f.segundo_apellido" />
+        </div>
+        <div class="field">
+          <label for="m-ced">Cédula profesional <span class="req">*</span></label>
+          <input
+            id="m-ced"
+            class="input mono"
+            name="ced"
+            inputmode="numeric"
+            maxlength="12"
+            [(ngModel)]="f.cedula"
+            [disabled]="d !== 'nuevo'"
+            [class.invalid]="invalido('cedula')"
+          />
+          @if (d === 'nuevo') {
+            <span class="help">De 7 a 12 dígitos.</span>
+          }
+        </div>
+        <div class="field">
+          <label for="m-esp">Especialidad <span class="req">*</span></label>
+          <select
+            id="m-esp"
+            class="input"
+            name="esp"
+            [(ngModel)]="f.id_especialidad"
+            [disabled]="d !== 'nuevo'"
+            [class.invalid]="invalido('especialidad')"
+          >
+            <option [ngValue]="0">Selecciona</option>
+            @for (e of especialidades.value(); track e.id_especialidad) {
+              @if (e.activa || e.id_especialidad === f.id_especialidad) {
+                <option [ngValue]="e.id_especialidad">{{ e.nombre }}</option>
+              }
+            }
+          </select>
+        </div>
+        <div class="field">
+          <label for="m-jor">Jornada <span class="req">*</span></label>
+          <select id="m-jor" class="input" name="jor" [(ngModel)]="f.id_jornada" [class.invalid]="invalido('jornada')">
+            <option [ngValue]="0">Selecciona</option>
+            @for (j of catalogos.value().jornadas; track j.id_jornada) {
+              <option [ngValue]="j.id_jornada">
+                {{ j.nombre | etiqueta }} ({{ j.hora_entrada.slice(0, 5) }}-{{ j.hora_salida.slice(0, 5) }})
+              </option>
+            }
+          </select>
+          @if (d !== 'nuevo') {
+            <span class="help">No se puede cambiar si deja fuera citas ya programadas.</span>
+          }
+        </div>
+        <div class="field">
+          <label for="m-ins">Institución de egreso <span class="req">*</span></label>
+          <input id="m-ins" class="input" name="ins" maxlength="120" [(ngModel)]="f.institucion_egreso" [class.invalid]="invalido('institucion')" />
+        </div>
+        <div class="field">
+          <label for="m-tel">Teléfono <span class="req">*</span></label>
+          <input id="m-tel" class="input" name="tel" inputmode="numeric" maxlength="15" [(ngModel)]="f.telefono" [class.invalid]="invalido('telefono')" />
+        </div>
+        <div class="field">
+          <label for="m-con">Fecha de contratación <span class="req">*</span></label>
+          <input
+            id="m-con"
+            type="date"
+            class="input"
+            name="con"
+            [(ngModel)]="f.fecha_contratacion"
+            [disabled]="d !== 'nuevo'"
+            [class.invalid]="invalido('contratacion')"
+          />
+        </div>
+        <div class="field full">
+          <label for="m-dom">Domicilio del consultorio <span class="req">*</span></label>
+          <input id="m-dom" class="input" name="dom" maxlength="200" [(ngModel)]="f.domicilio" [class.invalid]="invalido('domicilio')" />
+          <span class="help">Aparece en las recetas que emite el médico.</span>
+        </div>
+        <div class="field">
+          <label for="m-mail">Correo de acceso <span class="req">*</span></label>
+          <input
+            id="m-mail"
+            type="email"
+            class="input"
+            name="mail"
+            autocomplete="off"
+            [(ngModel)]="f.correo"
+            [disabled]="d !== 'nuevo'"
+            [class.invalid]="invalido('correo')"
+          />
+        </div>
+        @if (d === 'nuevo') {
+          <div class="field">
+            <label for="m-pwd">Contraseña inicial <span class="req">*</span></label>
+            <input
+              id="m-pwd"
+              type="password"
+              class="input"
+              name="pwd"
+              autocomplete="new-password"
+              [(ngModel)]="f.contrasena"
+              [class.invalid]="invalido('contrasena')"
+            />
+            <span class="help">Mínimo {{ minContrasena }} caracteres.</span>
+          </div>
+        }
+        <label class="check full">
+          <input type="checkbox" name="doc" [(ngModel)]="f.es_docente" /><span
+            >Médico docente (puede tener residentes a su cargo)</span
+          >
+        </label>
+      </div>
+      <div class="card-foot">
+        <button type="button" class="btn ghost" (click)="cerrarDialogos()">Cancelar</button>
+        <button type="submit" class="btn primary" [disabled]="guardando()">
+          <svg lucideIcon="save" [size]="16"></svg>{{ d === 'nuevo' ? 'Registrar' : 'Guardar cambios' }}
+        </button>
+      </div>
+    </form>
+  </div>
+}
+
+@if (baja(); as m) {
+  <div class="overlay" (click)="cerrarDialogos()">
+    <div
+      class="dialog"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="dlg-b"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="card-head">
+        <h3 id="dlg-b"><svg lucideIcon="triangle-alert"></svg>Dar de baja a {{ m.nombre }}</h3>
+      </div>
+      <div class="card-body">
+        <p>
+          Se desactiva su cuenta y sus registros clínicos se conservan. No se puede dar de baja si
+          tiene citas o cirugías programadas: reasígnalas primero registrando una ausencia.
+        </p>
+      </div>
+      <div class="card-foot">
+        <button class="btn ghost" (click)="cerrarDialogos()">Cancelar</button>
+        <button class="btn danger" (click)="confirmarBaja()" [disabled]="guardando()">
+          <svg lucideIcon="trash-2" [size]="16"></svg>Dar de baja
+        </button>
+      </div>
+    </div>
+  </div>
+}

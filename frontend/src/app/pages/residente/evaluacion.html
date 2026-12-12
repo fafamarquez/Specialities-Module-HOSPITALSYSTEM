@@ -1,0 +1,101 @@
+<div class="page">
+  <div class="page-head">
+    <div class="titles">
+      <div class="crumbs">
+        <span>Formación</span><svg lucideIcon="chevron-right" [size]="12"></svg
+        ><span>Mis evaluaciones</span>
+      </div>
+      <h1>Mis evaluaciones</h1>
+      <p class="muted">Calificaciones de 0 a 10 y retroalimentación de tu médico docente.</p>
+    </div>
+    @if (datos.value().promedio !== null) {
+      <div class="card stat" style="padding: 12px 16px">
+        <div class="ico violet"><svg lucideIcon="award"></svg></div>
+        <div>
+          <div class="value">{{ datos.value().promedio | number: '1.2-2' }}</div>
+          <div class="label">Promedio general</div>
+        </div>
+      </div>
+    }
+  </div>
+
+  @if (datos.isLoading()) {
+    <section class="card"><app-cargando texto="Cargando evaluaciones…" /></section>
+  } @else {
+    <div class="grid split">
+      @if (seleccion(); as e) {
+        <section class="card">
+          <div class="card-head">
+            <div class="stack-sm" style="gap: 2px">
+              <span class="eyebrow">{{ e.actividad }}</span>
+              <h2>Evaluación de desempeño</h2>
+            </div>
+            <span class="muted small">Evaluó {{ e.docente }} · {{ e.evaluada_en | fecha }}</span>
+          </div>
+          <div class="card-body eval">
+            <div class="score">
+              <svg
+                viewBox="0 0 120 120"
+                class="ring"
+                role="img"
+                [attr.aria-label]="'Calificación ' + e.calificacion + ' de 10'"
+              >
+                <circle cx="60" cy="60" r="50" class="track" />
+                <circle
+                  cx="60"
+                  cy="60"
+                  r="50"
+                  class="val"
+                  [attr.stroke-dasharray]="circunferencia"
+                  [attr.stroke-dashoffset]="circunferencia * (1 - e.calificacion / 10)"
+                />
+              </svg>
+              <div class="score-txt">
+                <strong class="num">{{ e.calificacion | number: '1.2-2' }}</strong
+                ><span>de 10</span>
+              </div>
+            </div>
+            <div class="quote" style="flex: 1; min-width: 240px">
+              <svg lucideIcon="message-square" [size]="18"></svg>
+              <div>
+                <span class="eyebrow">Comentarios del docente</span>
+                <p>{{ e.comentarios }}</p>
+              </div>
+            </div>
+          </div>
+        </section>
+      } @else {
+        <section class="card">
+          <div class="empty">
+            <svg lucideIcon="award" [size]="28"></svg>
+            <strong>Aún no tienes evaluaciones</strong>
+            <span>Tu médico docente registra tus evaluaciones durante la vinculación académica.</span>
+          </div>
+        </section>
+      }
+
+      <section class="card">
+        <div class="card-head">
+          <h3><svg lucideIcon="award"></svg>Historial</h3>
+        </div>
+        <div class="list">
+          @for (x of evaluaciones(); track x.id_evaluacion) {
+            <button
+              class="list-item clickable hist"
+              [class.on]="x.id_evaluacion === seleccionId()"
+              (click)="seleccionId.set(x.id_evaluacion)"
+            >
+              <div class="main">
+                <div class="title">{{ x.actividad }}</div>
+                <div class="sub">{{ x.evaluada_en | fecha }} · {{ x.docente }}</div>
+              </div>
+              <strong class="num">{{ x.calificacion | number: '1.2-2' }}</strong>
+            </button>
+          } @empty {
+            <div class="empty small">Sin evaluaciones registradas.</div>
+          }
+        </div>
+      </section>
+    </div>
+  }
+</div>

@@ -1,0 +1,156 @@
+<div class="page">
+  <div class="page-head">
+    <div class="titles">
+      <div class="crumbs">
+        <span>Formación</span><svg lucideIcon="chevron-right" [size]="12"></svg
+        ><span>Cirugías programadas</span>
+      </div>
+      <h1>Cirugías programadas</h1>
+      <p class="muted">Solicita participar como observador o auxiliar en las cirugías abiertas a residentes.</p>
+    </div>
+    @if (grado) {
+      @if (puedeSolicitar) {
+        <span class="badge primary"
+          ><svg lucideIcon="badge-check" [size]="13"></svg>{{ grado }} · Puedes solicitar
+          participación</span
+        >
+      } @else {
+        <span class="badge plain"><svg lucideIcon="eye" [size]="13"></svg>{{ grado }} · Sin acceso a quirófano</span>
+      }
+    }
+  </div>
+
+  @if (!puedeSolicitar) {
+    <div class="alert info">
+      <svg lucideIcon="info"></svg>
+      <div>
+        <strong>Restricción por grado</strong>
+        <p>Solo los residentes {{ gradosConCirugia }} pueden participar en cirugías.</p>
+      </div>
+    </div>
+  } @else if (cirugias.isLoading()) {
+    <section class="card"><app-cargando texto="Cargando cirugías…" /></section>
+  } @else if (!cirugias.value().length) {
+    <section class="card">
+      <div class="empty">
+        <svg lucideIcon="scissors" [size]="28"></svg>
+        <strong>Sin cirugías abiertas a residentes</strong>
+        <span>Aquí aparecerán las cirugías programadas que admiten residentes.</span>
+      </div>
+    </section>
+  } @else {
+    <div class="grid cols-3">
+      @for (c of cirugias.value(); track c.id_solicitud) {
+        @let s = participacionPorCirugia().get(c.id_solicitud);
+        <article class="card qx">
+          <div class="card-body stack-sm">
+            <div class="row between">
+              <span class="muted small">{{ c.paciente }}</span
+              ><span [class]="c.estado | estado">{{ c.estado | etiqueta }}</span>
+            </div>
+            <h3>{{ c.procedimiento }}</h3>
+            @if (c.programacion; as p) {
+              <div class="small muted row" style="gap: 10px">
+                <span class="row" style="gap: 4px"
+                  ><svg lucideIcon="calendar-days" [size]="13"></svg>{{ p.inicio | fecha }}</span
+                >
+                <span class="row" style="gap: 4px"
+                  ><svg lucideIcon="clock" [size]="13"></svg>{{ p.inicio | fecha: 'soloHora' }}-{{
+                    p.fin | fecha: 'soloHora'
+                  }}</span
+                >
+                <span class="badge primary plain">{{ p.quirofano ?? '-' }}</span>
+              </div>
+            }
+            <span class="small">Cirujano responsable: {{ c.cirujano }}</span>
+          </div>
+          <div class="card-foot" style="justify-content: space-between; align-items: center">
+            @if (s) {
+              <span class="small muted">Tu solicitud · {{ s.rol | etiqueta }}</span>
+              <span [class]="s.estado | estado">{{ s.estado | etiqueta }}</span>
+            } @else {
+              <span class="small muted">Sin solicitud</span>
+              <button class="btn sm primary" (click)="abrir(c)">
+                <svg lucideIcon="user-plus" [size]="14"></svg>Solicitar participar
+              </button>
+            }
+          </div>
+        </article>
+      }
+    </div>
+  }
+
+  <section class="card">
+    <div class="card-head">
+      <h3><svg lucideIcon="clipboard-list"></svg>Mis solicitudes</h3>
+    </div>
+    <div class="list">
+      @for (p of participaciones.value(); track p.id_participacion) {
+        <div class="list-item" style="align-items: flex-start">
+          <div class="main">
+            <div class="title">{{ p.cirugia.procedimiento }} · {{ p.rol | etiqueta }}</div>
+            <div class="sub">
+              {{ p.cirugia.cirujano }}
+              @if (p.cirugia.programacion; as prog) {
+                · {{ prog.inicio | fecha: 'hora' }} · {{ prog.quirofano ?? '-' }}
+              }
+            </div>
+            @if (p.comentario) {
+              <p class="small" style="color: var(--text-2)">{{ p.comentario }}</p>
+            }
+          </div>
+          <span [class]="p.estado | estado">{{ p.estado | etiqueta }}</span>
+        </div>
+      } @empty {
+        <div class="empty small">
+          {{ participaciones.isLoading() ? 'Cargando…' : 'Aún no has solicitado participar en cirugías.' }}
+        </div>
+      }
+    </div>
+  </section>
+</div>
+
+@if (dialogo(); as c) {
+  <div class="overlay" (click)="cerrar()">
+    <form
+      class="dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="dlg-p"
+      (click)="$event.stopPropagation()"
+      (submit)="$event.preventDefault(); enviar()"
+      novalidate
+    >
+      <div class="card-head">
+        <h3 id="dlg-p"><svg lucideIcon="user-plus"></svg>Solicitar participación</h3>
+      </div>
+      <div class="card-body stack">
+        <p class="small muted">
+          {{ c.procedimiento }}
+          @if (c.programacion; as p) {
+            · {{ p.inicio | fecha }}, {{ p.inicio | fecha: 'soloHora' }} h
+          }
+          · {{ c.cirujano }}
+        </p>
+        <div class="field">
+          <span class="label" id="rol-lbl">Rol que solicitas</span>
+          <div class="segmented" role="group" aria-labelledby="rol-lbl">
+            <button type="button" [class.on]="rol() === 'OBSERVADOR'" (click)="rol.set('OBSERVADOR')">
+              <svg lucideIcon="eye" [size]="14"></svg>Observador
+            </button>
+            <button type="button" [class.on]="rol() === 'AUXILIAR'" (click)="rol.set('AUXILIAR')">
+              <svg lucideIcon="briefcase-medical" [size]="14"></svg>Auxiliar
+            </button>
+          </div>
+        </div>
+        <p class="small muted">Solo puedes enviar una solicitud por cirugía; el cirujano la acepta o la rechaza.</p>
+      </div>
+      <div class="card-foot">
+        <button type="button" class="btn ghost" (click)="cerrar()">Cancelar</button>
+        <button type="submit" class="btn primary" [disabled]="enviando()">
+          <svg lucideIcon="send" [size]="16"></svg>Enviar solicitud
+        </button>
+      </div>
+    </form>
+  </div>
+}

@@ -1,0 +1,435 @@
+@let b = borrador.value();
+@let rx = emitida();
+<div class="page">
+  <div class="page-head">
+    <div class="titles">
+      <div class="crumbs">
+        <span>Órdenes</span><svg lucideIcon="chevron-right" [size]="12"></svg
+        ><span>Receta electrónica</span>
+      </div>
+      <h1>Receta médica electrónica</h1>
+      <p class="muted">
+        Se emite a partir de una consulta firmada o de la valoración de una interconsulta. Solo el
+        médico especialista prescribe medicamentos controlados (NOM-024-SSA3-2012).
+      </p>
+    </div>
+    @if (origen()) {
+      <div class="actions">
+        <button class="btn" (click)="cambiarOrigen()">
+          <svg lucideIcon="arrow-left" [size]="16"></svg>Otra consulta o valoración
+        </button>
+        @if (rx) {
+          <button class="btn primary" (click)="pdf()">
+            <svg lucideIcon="file-text" [size]="16"></svg>Ver PDF
+          </button>
+        }
+      </div>
+    }
+  </div>
+
+  @if (!origen()) {
+    <section class="card">
+      <div class="card-head">
+        <h3><svg lucideIcon="user-round"></svg>¿De qué atención sale la receta?</h3>
+      </div>
+      <div class="card-body stack">
+        <div class="field">
+          <label for="pac">Paciente</label>
+          <select
+            id="pac"
+            class="input"
+            [ngModel]="pacienteId()"
+            (ngModelChange)="pacienteId.set(+$event)"
+          >
+            <option [ngValue]="0">Selecciona un paciente</option>
+            @for (pac of pacientes.value(); track pac.id_paciente) {
+              <option [ngValue]="pac.id_paciente">{{ pac.nombre }} · {{ pac.curp }}</option>
+            }
+          </select>
+        </div>
+        @if (pacienteId()) {
+          @if (expediente.isLoading()) {
+            <app-cargando texto="Buscando consultas firmadas y valoraciones…" />
+          } @else {
+            <div class="list">
+              @for (o of opciones(); track o.fecha + o.titulo) {
+                <button
+                  type="button"
+                  class="list-item clickable"
+                  style="width: 100%; border: 0; background: none; text-align: left; font: inherit; color: inherit"
+                  (click)="elegirOrigen(o.origen)"
+                >
+                  <span class="time-chip">{{ o.fecha | fecha }}</span>
+                  <div class="main">
+                    <div class="title">{{ o.titulo }}</div>
+                    <div class="sub">{{ o.detalle }}</div>
+                  </div>
+                  <svg lucideIcon="chevron-right" class="muted"></svg>
+                </button>
+              } @empty {
+                <div class="empty small">
+                  Este paciente no tiene consultas firmadas ni valoraciones tuyas. Firma la consulta
+                  antes de emitir la receta.
+                </div>
+              }
+            </div>
+          }
+        }
+      </div>
+    </section>
+  } @else if (borrador.isLoading()) {
+    <section class="card"><app-cargando texto="Cargando datos de la receta…" /></section>
+  } @else if (!b) {
+    <section class="card">
+      <div class="empty">
+        <svg lucideIcon="file-text" [size]="28"></svg><strong>No se pudo preparar la receta</strong>
+        <span>Verifica que la consulta o valoración sea tuya.</span>
+        <button class="btn sm" (click)="cambiarOrigen()">Elegir otra</button>
+      </div>
+    </section>
+  } @else {
+    <div class="grid split">
+      <div class="stack">
+        @if (rx) {
+          <div class="alert ok">
+            <svg lucideIcon="circle-check"></svg>
+            <div>
+              <strong>Receta {{ rx.folio }} emitida</strong>
+              <p>{{ rx.mensaje }}</p>
+              <button class="btn sm" (click)="nuevaReceta()">
+                <svg lucideIcon="file-plus" [size]="14"></svg>Otra receta de esta atención
+              </button>
+            </div>
+          </div>
+        }
+        @if (!b.origen_firmado) {
+          <div class="alert warn">
+            <svg lucideIcon="lock"></svg>
+            <div>
+              <strong>La consulta aún no está firmada</strong>
+              <p>Firma la consulta antes de emitir la receta.</p>
+            </div>
+          </div>
+        }
+        @if (b.faltantes.length) {
+          <div class="alert danger">
+            <svg lucideIcon="triangle-alert"></svg>
+            <div>
+              <strong>Faltan datos obligatorios de la NOM-024</strong>
+              <p>{{ b.faltantes.join(', ') }}. Complétalos antes de emitir.</p>
+            </div>
+          </div>
+        }
+
+        <fieldset
+          class="stack"
+          [disabled]="!!rx"
+          style="border: 0; padding: 0; margin: 0; min-width: 0"
+        >
+          <section class="card">
+            <div class="card-head">
+              <h3><svg lucideIcon="pill"></svg>Medicamentos</h3>
+              <span class="muted small">{{ partidas().length }} en la receta</span>
+            </div>
+            <div class="card-body form-grid">
+              <div class="field full">
+                <label for="med">Medicamento <span class="req">*</span></label>
+                @if (medicamento(); as m) {
+                  <div class="row between">
+                    <span
+                      ><strong>{{ m.nombre }}</strong> · {{ m.presentacion }}
+                      <span class="muted small">({{ m.principio_activo }})</span>
+                      @if (m.es_controlado) {
+                        <span class="badge violet">Controlado</span>
+                      }
+                    </span>
+                    <button type="button" class="btn sm ghost" (click)="medicamento.set(null)">
+                      Cambiar
+                    </button>
+                  </div>
+                } @else {
+                  <div class="input-icon">
+                    <svg lucideIcon="search" [size]="16"></svg>
+                    <input
+                      id="med"
+                      class="input"
+                      autocomplete="off"
+                      placeholder="Nombre o principio activo"
+                      [ngModel]="busqueda"
+                      (ngModelChange)="buscar($event)"
+                      [class.invalid]="partidaInvalida('medicamento')"
+                    />
+                  </div>
+                  @if (buscando()) {
+                    <span class="help">Buscando…</span>
+                  }
+                  @if (resultados().length) {
+                    <div class="list card" style="max-height: 220px; overflow: auto">
+                      @for (r of resultados(); track r.id_medicamento) {
+                        <button
+                          type="button"
+                          class="list-item clickable"
+                          style="width: 100%; border: 0; background: none; text-align: left; font: inherit; color: inherit"
+                          (click)="elegirMedicamento(r)"
+                        >
+                          <div class="main">
+                            <div class="title">{{ r.nombre }} · {{ r.presentacion }}</div>
+                            <div class="sub">
+                              {{ r.principio_activo }} · {{ r.forma_farmaceutica }} ·
+                              <span class="mono">{{ r.clave_farmacia }}</span>
+                            </div>
+                          </div>
+                          @if (r.es_controlado) {
+                            <span class="badge violet">Ctrl.</span>
+                          }
+                        </button>
+                      }
+                    </div>
+                  }
+                }
+              </div>
+              <div class="field">
+                <label for="dosis">Dosis <span class="req">*</span></label>
+                <input
+                  id="dosis"
+                  class="input"
+                  maxlength="60"
+                  placeholder="p. ej. 50 mg"
+                  [(ngModel)]="dosis"
+                  [class.invalid]="partidaInvalida('dosis')"
+                />
+              </div>
+              <div class="field">
+                <label for="via">Vía</label>
+                <select id="via" class="input" [(ngModel)]="via">
+                  @for (v of vias; track v) {
+                    <option [value]="v">{{ v }}</option>
+                  }
+                </select>
+              </div>
+              <div class="field">
+                <label for="frec">Frecuencia <span class="req">*</span></label>
+                <input
+                  id="frec"
+                  class="input"
+                  maxlength="60"
+                  placeholder="p. ej. Cada 12 horas"
+                  [(ngModel)]="frecuencia"
+                  [class.invalid]="partidaInvalida('frecuencia')"
+                />
+              </div>
+              <div class="field">
+                <label for="dur">Días de tratamiento <span class="req">*</span></label>
+                <input
+                  id="dur"
+                  type="number"
+                  min="1"
+                  class="input"
+                  [(ngModel)]="duracion"
+                  [class.invalid]="partidaInvalida('duracion')"
+                />
+              </div>
+              <div class="field">
+                <label for="cant">Cantidad a surtir <span class="req">*</span></label>
+                <input
+                  id="cant"
+                  type="number"
+                  min="1"
+                  class="input"
+                  [(ngModel)]="cantidad"
+                  [class.invalid]="partidaInvalida('cantidad')"
+                />
+              </div>
+              <div class="field" style="justify-content: flex-end">
+                <button type="button" class="btn" (click)="agregar()">
+                  <svg lucideIcon="plus" [size]="16"></svg>Agregar medicamento
+                </button>
+              </div>
+            </div>
+            @if (partidas().length) {
+              <div class="table-wrap">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th>Medicamento</th>
+                      <th>Forma</th>
+                      <th>Dosis</th>
+                      <th>Frecuencia</th>
+                      <th class="right">Días</th>
+                      <th>Ctrl.</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (partida of partidas(); track partida.id_medicamento) {
+                      <tr>
+                        <td>
+                          <strong>{{ partida.medicamento.nombre }}</strong>
+                          <div class="mono muted">{{ partida.medicamento.clave_farmacia }}</div>
+                        </td>
+                        <td>{{ partida.medicamento.forma_farmaceutica }}</td>
+                        <td>{{ partida.dosis }} · {{ partida.via_administracion }}</td>
+                        <td>{{ partida.frecuencia }}</td>
+                        <td class="right num">{{ partida.duracion_dias }}</td>
+                        <td>
+                          @if (partida.medicamento.es_controlado) {
+                            <span class="badge violet">Sí</span>
+                          } @else {
+                            <span class="muted">No</span>
+                          }
+                        </td>
+                        <td class="right">
+                          <button
+                            type="button"
+                            class="btn sm ghost icon"
+                            (click)="quitar($index)"
+                            [attr.aria-label]="'Quitar ' + partida.medicamento.nombre"
+                          >
+                            <svg lucideIcon="trash-2" [size]="15"></svg>
+                          </button>
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+            @if (controlada()) {
+              <div class="card-body">
+                <div class="alert info">
+                  <svg lucideIcon="hourglass"></svg>
+                  <div>
+                    <strong>Receta con medicamentos controlados</strong>
+                    <p>
+                      Vence a las {{ horasVigencia }} horas hábiles de emitirse y Farmacia solo la
+                      surte de lunes a viernes de 9:00 a 14:00.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            }
+            <div class="card-body" style="border-top: 1px solid var(--border)">
+              <div class="field">
+                <label for="ind">Indicaciones generales</label>
+                <textarea id="ind" class="input" rows="2" [(ngModel)]="indicaciones"></textarea>
+              </div>
+            </div>
+            <div class="card-foot">
+              <button
+                type="button"
+                class="btn primary"
+                (click)="emitir()"
+                [disabled]="emitiendo() || !b.origen_firmado"
+              >
+                <svg lucideIcon="send" [size]="16"></svg>Firmar y emitir
+              </button>
+            </div>
+          </section>
+        </fieldset>
+      </div>
+
+      <aside class="stack">
+        <span class="eyebrow">{{ rx ? 'Receta emitida' : 'Vista previa de la receta' }}</span>
+        <article class="rx card">
+          <header class="rx-head">
+            <div class="row" style="gap: 8px">
+              <div class="rx-mark"><svg lucideIcon="heart-pulse" [size]="16"></svg></div>
+              <div>
+                <strong>{{ b.medico.institucion }}</strong>
+              </div>
+            </div>
+            @if (rx ? rx.controlada : controlada()) {
+              <span class="badge violet plain">Controlada</span>
+            }
+          </header>
+          <div class="rx-doc">
+            <strong>{{ b.medico.nombre }}</strong>
+            <span
+              >{{ b.medico.especialidad }} · Cédula
+              <span class="mono">{{ b.medico.cedula }}</span></span
+            >
+            <span>{{ b.medico.institucion_egreso }}</span>
+            <span>{{ b.medico.domicilio }} · Tel. {{ b.medico.telefono }}</span>
+          </div>
+          <div class="rx-row">
+            <span class="eyebrow">Folio</span
+            ><span class="mono">{{ rx?.folio ?? 'Se asigna al emitir' }}</span>
+          </div>
+          <div class="rx-row">
+            <span class="eyebrow">Paciente</span
+            ><span
+              >{{ b.paciente.nombre }} · {{ b.paciente.edad }} años ·
+              {{ b.paciente.sexo === 'M' ? 'Mujer' : 'Hombre' }}</span
+            >
+          </div>
+          <div class="rx-row">
+            <span class="eyebrow">Somatometría</span
+            ><span
+              >{{ b.paciente.peso_kg ?? '-' }} kg · {{ b.paciente.talla_cm ?? '-' }} cm</span
+            >
+          </div>
+          <div class="rx-row">
+            <span class="eyebrow">Diagnóstico</span><span>{{ b.diagnostico ?? 'Sin diagnóstico' }}</span>
+          </div>
+          <div class="rx-row">
+            <span class="eyebrow">Emisión</span
+            ><span>{{ rx ? (rx.emitida_en | fecha: 'hora') : 'Pendiente' }}</span>
+          </div>
+          <div class="rx-body">
+            @if (rx) {
+              @for (m of rx.medicamentos; track m.id_receta_detalle) {
+                <div class="rx-item">
+                  <strong>{{ $index + 1 }}. {{ m.nombre }} · {{ m.presentacion }}</strong>
+                  <span>
+                    {{ m.dosis }} vía {{ m.via_administracion.toLowerCase() }},
+                    {{ m.frecuencia.toLowerCase() }} durante {{ m.duracion_dias }} días. Surtir
+                    {{ m.cantidad }}.
+                  </span>
+                </div>
+              }
+            } @else {
+              @for (p of partidas(); track p.id_medicamento) {
+                <div class="rx-item">
+                  <strong>{{ $index + 1 }}. {{ p.medicamento.nombre }} · {{ p.medicamento.presentacion }}</strong>
+                  <span>
+                    {{ p.dosis }} vía {{ p.via_administracion.toLowerCase() }},
+                    {{ p.frecuencia.toLowerCase() }} durante {{ p.duracion_dias }} días. Surtir
+                    {{ p.cantidad }}.
+                  </span>
+                </div>
+              } @empty {
+                <span class="muted small">Agrega medicamentos para verlos aquí.</span>
+              }
+            }
+            @if (rx?.indicaciones || (!rx && indicaciones.trim())) {
+              <div class="rx-item">
+                <strong>Indicaciones</strong><span>{{ rx?.indicaciones ?? indicaciones }}</span>
+              </div>
+            }
+          </div>
+          <footer class="rx-foot">
+            <div class="stack-sm" style="gap: 2px; min-width: 0">
+              @if (rx?.vigencia_hasta; as vigencia) {
+                <span class="small"
+                  ><strong>Vigente hasta:</strong> {{ vigencia | fecha: 'hora' }}</span
+                >
+              }
+              @if (rx?.ventana_surtimiento; as ventana) {
+                <span class="small muted">Surtimiento: {{ ventana }}</span>
+              }
+              @if (rx) {
+                <span class="small muted">Firma electrónica</span>
+                <span class="mono small hash" [title]="rx.firma_digital">{{ rx.firma_digital }}</span>
+              } @else {
+                <span class="small muted"
+                  >La firma electrónica y el folio se generan al emitir la receta.</span
+                >
+              }
+            </div>
+          </footer>
+        </article>
+        <a class="btn ghost sm" routerLink="/especialista/pacientes">Volver a mis pacientes</a>
+      </aside>
+    </div>
+  }
+</div>

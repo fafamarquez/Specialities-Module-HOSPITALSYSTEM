@@ -1,0 +1,504 @@
+@let exp = expediente.value();
+<div class="page">
+  <div class="page-head">
+    <div class="titles">
+      <div class="crumbs">
+        <a [routerLink]="soloLectura ? '/residente/expedientes' : '/especialista/pacientes'">{{
+          soloLectura ? 'Expedientes' : 'Mis pacientes'
+        }}</a>
+        <svg lucideIcon="chevron-right" [size]="12"></svg><span>Expediente clínico</span>
+      </div>
+      <h1>{{ soloLectura ? 'Expediente clínico (solo lectura)' : 'Expediente clínico' }}</h1>
+    </div>
+    @if (!soloLectura && exp) {
+      <div class="actions">
+        <a class="btn" routerLink="/especialista/agenda" [queryParams]="{ paciente: pacienteId() }">
+          <svg lucideIcon="calendar-plus" [size]="16"></svg>Agendar seguimiento
+        </a>
+        <a
+          class="btn"
+          routerLink="/especialista/hospitalizacion"
+          [queryParams]="{ paciente: pacienteId() }"
+        >
+          <svg lucideIcon="bed-double" [size]="16"></svg>Hospitalizar
+        </a>
+        <a class="btn" routerLink="/especialista/quirofano" [queryParams]="{ paciente: pacienteId() }">
+          <svg lucideIcon="calendar-clock" [size]="16"></svg>Solicitar quirófano
+        </a>
+        @if (citaHoy(); as cita) {
+          <a class="btn primary" [routerLink]="['/especialista/atencion', cita.id_cita]">
+            <svg lucideIcon="stethoscope" [size]="16"></svg>Atender cita de las
+            {{ cita.inicio | fecha: 'soloHora' }}
+          </a>
+        }
+      </div>
+    }
+  </div>
+
+  @if (expediente.isLoading()) {
+    <section class="card"><app-cargando texto="Cargando expediente…" /></section>
+  } @else if (!exp) {
+    <section class="card">
+      <div class="empty">
+        <svg lucideIcon="folder-open" [size]="28"></svg>
+        <strong>No se pudo abrir el expediente</strong>
+        <span
+          >Verifica que el paciente esté bajo tu atención o que tengas autorización para
+          consultarlo.</span
+        >
+        <a
+          class="btn sm"
+          [routerLink]="soloLectura ? '/residente/expedientes' : '/especialista/pacientes'"
+          >Volver al listado</a
+        >
+      </div>
+    </section>
+  } @else {
+    @let p = exp.paciente;
+    @if (exp.solo_lectura) {
+      <div class="alert info">
+        <svg lucideIcon="eye"></svg>
+        <div>
+          <strong>Modo de solo lectura</strong>
+          <p>
+            Puedes consultar el expediente con fines académicos. El registro de notas, diagnósticos
+            y recetas no está disponible para residentes.
+          </p>
+        </div>
+      </div>
+    }
+
+    <section class="card patient">
+      <div class="patient-main">
+        <div class="avatar lg">{{ p.nombre | iniciales }}</div>
+        <div class="stack-sm" style="min-width: 0">
+          <h2>{{ p.nombre }}</h2>
+          <div class="row small muted">
+            <span class="mono">{{ p.curp }}</span><span>·</span><span>{{ p.edad }} años</span
+            ><span>·</span><span>{{ p.sexo === 'M' ? 'Mujer' : 'Hombre' }}</span>
+          </div>
+          @if (diagnosticoPrincipal(); as dx) {
+            <div class="row">
+              <span class="badge primary plain"
+                >{{ dx.codigo_cie10 }} · {{ dx.descripcion }}</span
+              >
+            </div>
+          }
+        </div>
+      </div>
+      <dl class="dl patient-dl">
+        <div>
+          <dt>Fecha de nacimiento</dt>
+          <dd>{{ p.fecha_nacimiento | fecha }}</dd>
+        </div>
+        <div>
+          <dt>Teléfono</dt>
+          <dd>{{ p.telefono }}</dd>
+        </div>
+        <div>
+          <dt>Correo</dt>
+          <dd>{{ p.correo || 'Sin correo' }}</dd>
+        </div>
+        <div>
+          <dt>ID en Admisión</dt>
+          <dd class="mono">{{ p.id_externo || '-' }}</dd>
+        </div>
+      </dl>
+    </section>
+
+    <div class="tabs" role="tablist">
+      <button
+        role="tab"
+        [attr.aria-selected]="tab() === 'resumen'"
+        [class.on]="tab() === 'resumen'"
+        (click)="tab.set('resumen')"
+      >
+        <svg lucideIcon="activity" [size]="16"></svg>Resumen
+      </button>
+      <button
+        role="tab"
+        [attr.aria-selected]="tab() === 'consultas'"
+        [class.on]="tab() === 'consultas'"
+        (click)="tab.set('consultas')"
+      >
+        <svg lucideIcon="file-text" [size]="16"></svg>Consultas
+        <span class="badge plain">{{ exp.consultas.length }}</span>
+      </button>
+      <button
+        role="tab"
+        [attr.aria-selected]="tab() === 'recetas'"
+        [class.on]="tab() === 'recetas'"
+        (click)="tab.set('recetas')"
+      >
+        <svg lucideIcon="pill" [size]="16"></svg>Recetas
+        <span class="badge plain">{{ recetas().length }}</span>
+      </button>
+      <button
+        role="tab"
+        [attr.aria-selected]="tab() === 'interconsultas'"
+        [class.on]="tab() === 'interconsultas'"
+        (click)="tab.set('interconsultas')"
+      >
+        <svg lucideIcon="siren" [size]="16"></svg>Interconsultas
+        <span class="badge plain">{{ exp.interconsultas.length }}</span>
+      </button>
+      <button
+        role="tab"
+        [attr.aria-selected]="tab() === 'cirugias'"
+        [class.on]="tab() === 'cirugias'"
+        (click)="tab.set('cirugias')"
+      >
+        <svg lucideIcon="scissors" [size]="16"></svg>Cirugías y hospitalización
+        <span class="badge plain">{{
+          exp.cirugias.length + exp.ordenes_hospitalizacion.length
+        }}</span>
+      </button>
+    </div>
+
+    @switch (tab()) {
+      @case ('resumen') {
+        <div class="grid split">
+          <section class="card">
+            <div class="card-head">
+              <h3><svg lucideIcon="heart-pulse"></svg>Últimos signos vitales</h3>
+              @if (ultimosSignos(); as s) {
+                <span class="muted small">{{ s.registrado_en | fecha }}</span>
+              }
+            </div>
+            @if (ultimosSignos(); as s) {
+              <div class="card-body vitals">
+                <div class="vital">
+                  <svg lucideIcon="activity"></svg
+                  ><span class="v num">{{
+                    s.presion_sistolica ? s.presion_sistolica + '/' + s.presion_diastolica : '-'
+                  }}</span
+                  ><span class="l">T/A mmHg</span>
+                </div>
+                <div class="vital">
+                  <svg lucideIcon="heart-pulse"></svg
+                  ><span class="v num">{{ s.frecuencia_cardiaca ?? '-' }}</span
+                  ><span class="l">FC lpm</span>
+                </div>
+                <div class="vital">
+                  <svg lucideIcon="thermometer"></svg
+                  ><span class="v num">{{ s.temperatura_c ?? '-' }}</span
+                  ><span class="l">Temp °C</span>
+                </div>
+                <div class="vital">
+                  <svg lucideIcon="scale"></svg><span class="v num">{{ s.peso_kg }}</span
+                  ><span class="l">Peso kg</span>
+                </div>
+                <div class="vital">
+                  <svg lucideIcon="trending-up"></svg><span class="v num">{{ s.talla_cm }}</span
+                  ><span class="l">Talla cm</span>
+                </div>
+                <div class="vital">
+                  <svg lucideIcon="activity"></svg><span class="v num">{{ imc(s) }}</span
+                  ><span class="l">IMC</span>
+                </div>
+              </div>
+            } @else {
+              <div class="empty small">Sin signos vitales registrados.</div>
+            }
+          </section>
+          <section class="card">
+            <div class="card-head">
+              <h3><svg lucideIcon="clipboard-list"></svg>Plan más reciente</h3>
+            </div>
+            <div class="card-body stack-sm">
+              @if (exp.consultas[0]; as ultima) {
+                <span class="muted small"
+                  >{{ ultima.especialidad }} · {{ ultima.medico }} · {{ ultima.fecha | fecha }}</span
+                >
+                <p class="note">{{ ultima.plan_tratamiento || 'Sin plan de tratamiento registrado.' }}</p>
+              } @else {
+                <span class="muted small">Sin consultas registradas.</span>
+              }
+              @if (!soloLectura) {
+                <hr class="divider" />
+                <div class="row between">
+                  <span class="muted small">Próxima cita contigo</span>
+                  <strong class="small">{{
+                    proximaCita() ? (proximaCita()!.inicio | fecha: 'hora') : 'Sin programar'
+                  }}</strong>
+                </div>
+              }
+            </div>
+          </section>
+        </div>
+      }
+      @case ('consultas') {
+        <section class="card">
+          @if (exp.consultas.length) {
+            <div class="timeline">
+              @for (c of exp.consultas; track c.id_consulta) {
+                <article class="t-item">
+                  <div class="t-dot"></div>
+                  <div class="t-body">
+                    <div class="row between">
+                      <div class="row">
+                        <strong>{{ c.motivo }}</strong>
+                      </div>
+                      <div class="row small muted">
+                        <svg lucideIcon="clock" [size]="13"></svg>{{ c.fecha | fecha: 'hora' }}
+                      </div>
+                    </div>
+                    <div class="row small muted">
+                      <span>{{ c.especialidad }}</span><span>·</span><span>{{ c.medico }}</span>
+                      @if (c.firmada_en) {
+                        <span class="badge ok"
+                          ><svg lucideIcon="badge-check" [size]="12"></svg>Firmada</span
+                        >
+                      } @else {
+                        <span class="badge plain">Borrador</span>
+                      }
+                    </div>
+                    <p class="note">{{ c.nota_evolucion }}</p>
+                    @if (c.plan_tratamiento) {
+                      <p class="small"><strong>Plan:</strong> {{ c.plan_tratamiento }}</p>
+                    }
+                    @if (c.diagnosticos.length) {
+                      <div class="row">
+                        @for (d of c.diagnosticos; track d.id_diagnostico_atencion) {
+                          <span [class]="d.es_principal ? 'badge primary' : 'badge plain'"
+                            >{{ d.codigo_cie10 }} · {{ d.descripcion }}</span
+                          >
+                        }
+                      </div>
+                    }
+                    @if (c.signos[0]; as s) {
+                      <div class="row small muted">
+                        <span>Peso {{ s.peso_kg }} kg · Talla {{ s.talla_cm }} cm</span>
+                        @if (s.presion_sistolica) {
+                          <span>· T/A {{ s.presion_sistolica }}/{{ s.presion_diastolica }}</span>
+                        }
+                        @if (s.frecuencia_cardiaca) {
+                          <span>· FC {{ s.frecuencia_cardiaca }}</span>
+                        }
+                        @if (s.temperatura_c) {
+                          <span>· {{ s.temperatura_c }} °C</span>
+                        }
+                      </div>
+                    }
+                    @if (esMia(c)) {
+                      <div class="row">
+                        @if (c.firmada_en) {
+                          <a
+                            class="btn sm"
+                            routerLink="/especialista/receta"
+                            [queryParams]="{ consulta: c.id_consulta }"
+                            ><svg lucideIcon="pill" [size]="14"></svg>Emitir receta</a
+                          >
+                          <button class="btn sm" type="button" (click)="reporte(c)">
+                            <svg lucideIcon="file-text" [size]="14"></svg>Reporte PDF
+                          </button>
+                        } @else {
+                          <a class="btn sm primary" [routerLink]="['/especialista/atencion', c.id_cita]"
+                            ><svg lucideIcon="pencil" [size]="14"></svg>Continuar borrador</a
+                          >
+                        }
+                      </div>
+                    }
+                  </div>
+                </article>
+              }
+            </div>
+          } @else {
+            <div class="empty">
+              <svg lucideIcon="file-text" [size]="28"></svg><strong>Sin consultas registradas</strong>
+            </div>
+          }
+        </section>
+      }
+      @case ('recetas') {
+        <section class="card table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Folio</th>
+                <th>Emitida</th>
+                <th>Origen</th>
+                <th>Vigencia de controlados</th>
+                @if (!soloLectura) {
+                  <th class="right">PDF</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of recetas(); track r.id_receta) {
+                <tr>
+                  <td class="mono">{{ r.folio }}</td>
+                  <td class="num">{{ r.emitida_en | fecha: 'hora' }}</td>
+                  <td>{{ r.origen }}</td>
+                  <td>
+                    @if (r.vigencia_hasta) {
+                      <span class="badge violet">Hasta {{ r.vigencia_hasta | fecha: 'hora' }}</span>
+                    } @else {
+                      <span class="muted small">Sin controlados</span>
+                    }
+                  </td>
+                  @if (!soloLectura) {
+                    <td class="right">
+                      <button class="btn sm" type="button" (click)="pdfReceta(r.folio)">
+                        <svg lucideIcon="file-text" [size]="14"></svg>Ver
+                      </button>
+                    </td>
+                  }
+                </tr>
+              } @empty {
+                <tr>
+                  <td [attr.colspan]="soloLectura ? 4 : 5">
+                    <div class="empty small">Sin recetas emitidas.</div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </section>
+      }
+      @case ('interconsultas') {
+        <section class="card">
+          @if (exp.interconsultas.length) {
+            <div class="timeline">
+              @for (i of exp.interconsultas; track i.id_interconsulta) {
+                <article class="t-item">
+                  <div class="t-dot"></div>
+                  <div class="t-body">
+                    <div class="row between">
+                      <div class="row">
+                        <strong>Interconsulta {{ i.folio_urgencias }}</strong>
+                        <span [class]="i.estado | estado">{{ i.estado | etiqueta }}</span>
+                      </div>
+                      <div class="row small muted">
+                        <svg lucideIcon="clock" [size]="13"></svg>{{ i.solicitada_en | fecha: 'hora' }}
+                      </div>
+                    </div>
+                    <p class="small"><strong>Motivo:</strong> {{ i.motivo }}</p>
+                    <span class="small muted">Solicita: {{ i.medico_urgencias }}</span>
+                    @for (v of i.valoraciones; track v.id_valoracion) {
+                      <div class="valoracion">
+                        <span class="eyebrow">Valoración · {{ v.registrada_en | fecha: 'hora' }}</span>
+                        <p class="note">{{ v.valoracion }}</p>
+                        @if (v.plan) {
+                          <p class="small"><strong>Plan:</strong> {{ v.plan }}</p>
+                        }
+                        @if (v.diagnosticos.length) {
+                          <div class="row">
+                            @for (d of v.diagnosticos; track d.id_diagnostico_atencion) {
+                              <span [class]="d.es_principal ? 'badge primary' : 'badge plain'"
+                                >{{ d.codigo_cie10 }} · {{ d.descripcion }}</span
+                              >
+                            }
+                          </div>
+                        }
+                      </div>
+                    }
+                    @if (i.firmas_alta.length) {
+                      <div class="row small">
+                        @for (f of i.firmas_alta; track f.id_firma) {
+                          <span class="badge ok"
+                            ><svg lucideIcon="file-signature" [size]="12"></svg>Firma
+                            {{ f.rol_firmante | etiqueta }} · {{ f.firmado_en | fecha: 'hora' }}</span
+                          >
+                        }
+                      </div>
+                    }
+                  </div>
+                </article>
+              }
+            </div>
+          } @else {
+            <div class="empty">
+              <svg lucideIcon="siren" [size]="28"></svg><strong>Sin interconsultas</strong>
+            </div>
+          }
+        </section>
+      }
+      @case ('cirugias') {
+        <div class="stack">
+          <section class="card table-wrap">
+            <div class="card-head">
+              <h3><svg lucideIcon="scissors"></svg>Cirugías</h3>
+            </div>
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Procedimiento</th>
+                  <th>Programación</th>
+                  <th>Estado</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (c of exp.cirugias; track c.id_solicitud) {
+                  <tr>
+                    <td>
+                      <strong>{{ c.procedimiento }}</strong>
+                      @if (c.es_emergencia) {
+                        <span class="badge danger">Emergencia</span>
+                      }
+                      <div class="muted small">{{ c.justificacion }}</div>
+                    </td>
+                    <td class="num">
+                      @if (c.programacion; as prog) {
+                        {{ prog.inicio | fecha: 'hora' }} – {{ prog.fin | fecha: 'soloHora' }}
+                      } @else {
+                        Fecha preferida {{ c.fecha_preferida | fecha }}
+                      }
+                    </td>
+                    <td><span [class]="c.estado | estado">{{ c.estado | etiqueta }}</span></td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="3"><div class="empty small">Sin cirugías registradas.</div></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </section>
+          <section class="card table-wrap">
+            <div class="card-head">
+              <h3><svg lucideIcon="bed-double"></svg>Órdenes de hospitalización</h3>
+            </div>
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Folio</th>
+                  <th>Diagnóstico</th>
+                  <th>Estancia</th>
+                  <th>Estado</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (o of exp.ordenes_hospitalizacion; track o.id_orden) {
+                  <tr>
+                    <td class="mono">{{ o.folio }}</td>
+                    <td>
+                      <span class="mono">{{ o.codigo_cie10 }}</span>
+                      <div class="muted small">{{ o.motivo }}</div>
+                    </td>
+                    <td class="num">
+                      @if (o.estancia; as e) {
+                        Ingreso {{ e.ingreso | fecha }}
+                        {{ e.egreso ? '· egreso ' + (e.egreso | fecha) : '· internado' }}
+                        @if (e.cama_externa) {
+                          <div class="muted small">Cama {{ e.cama_externa }}</div>
+                        }
+                      } @else {
+                        <span class="muted">Emitida {{ o.emitida_en | fecha }}</span>
+                      }
+                    </td>
+                    <td><span [class]="o.estado | estado">{{ o.estado | etiqueta }}</span></td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="4"><div class="empty small">Sin órdenes de hospitalización.</div></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </section>
+        </div>
+      }
+    }
+  }
+</div>

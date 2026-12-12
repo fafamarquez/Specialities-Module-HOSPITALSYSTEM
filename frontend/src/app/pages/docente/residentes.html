@@ -1,0 +1,401 @@
+<div class="page">
+  <div class="page-head">
+    <div class="titles">
+      <div class="crumbs">
+        <span>Docencia</span><svg lucideIcon="chevron-right" [size]="12"></svg
+        ><span>Residentes</span>
+      </div>
+      <h1>Residentes a mi cargo</h1>
+      <p class="muted">Registra residentes y vincúlalos a tus actividades formativas y consultas.</p>
+    </div>
+    <div class="actions">
+      <a class="btn" routerLink="/docente/evaluar"
+        ><svg lucideIcon="clipboard-check" [size]="16"></svg>Evaluar</a
+      >
+      <button class="btn primary" (click)="abrirAlta()">
+        <svg lucideIcon="user-plus" [size]="16"></svg>Nuevo residente
+      </button>
+    </div>
+  </div>
+
+  <div class="grid cols-3">
+    <div class="card stat">
+      <div class="ico"><svg lucideIcon="users"></svg></div>
+      <div>
+        <div class="value">{{ filas().length }}</div>
+        <div class="label">Residentes a mi cargo</div>
+      </div>
+    </div>
+    <div class="card stat">
+      <div class="ico info"><svg lucideIcon="link"></svg></div>
+      <div>
+        <div class="value">{{ actividades() }}</div>
+        <div class="label">Actividades vigentes</div>
+      </div>
+    </div>
+    <div class="card stat">
+      <div class="ico violet"><svg lucideIcon="scissors"></svg></div>
+      <div>
+        <div class="value">{{ conQuirofano() }}</div>
+        <div class="label">R3 y R4 (acceso a quirófano)</div>
+      </div>
+    </div>
+  </div>
+
+  <section class="card">
+    <div class="card-head">
+      <div class="segmented">
+        @for (g of filtros; track g) {
+          <button [class.on]="grado() === g" (click)="grado.set(g)">{{ g }}</button>
+        }
+      </div>
+    </div>
+    @if (residentes.isLoading()) {
+      <app-cargando texto="Cargando residentes…" />
+    } @else {
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Residente</th>
+              <th>Grado</th>
+              <th>Actividades</th>
+              <th>Ingreso</th>
+              <th class="right">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of filtrados(); track r.id_residente) {
+              <tr>
+                <td>
+                  <div class="person">
+                    <div class="avatar">{{ r.nombre | iniciales }}</div>
+                    <div>
+                      <div class="name">{{ r.nombre }}</div>
+                      <div class="sub mono">{{ r.matricula }}</div>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <span class="badge plain">{{ r.grado }}</span>
+                </td>
+                <td class="small">
+                  @for (v of r.actividades; track v.id_vinculacion) {
+                    <div>{{ v.actividad }} <span class="muted">· desde {{ v.inicio | fecha }}</span></div>
+                  }
+                </td>
+                <td class="num">{{ r.fecha_ingreso | fecha }}</td>
+                <td class="right">
+                  <div class="row" style="justify-content: flex-end; flex-wrap: nowrap">
+                    <button
+                      class="btn sm ghost icon"
+                      [attr.aria-label]="'Vincular consultas a ' + r.nombre"
+                      title="Vincular consultas"
+                      (click)="abrirConsultas(r)"
+                    >
+                      <svg lucideIcon="folder-open" [size]="15"></svg>
+                    </button>
+                    <button
+                      class="btn sm ghost icon"
+                      [attr.aria-label]="'Nueva actividad para ' + r.nombre"
+                      title="Nueva actividad"
+                      (click)="abrirActividad(r)"
+                    >
+                      <svg lucideIcon="link" [size]="15"></svg>
+                    </button>
+                    <button
+                      class="btn sm ghost icon"
+                      [attr.aria-label]="'Editar a ' + r.nombre"
+                      title="Editar"
+                      (click)="abrirEdicion(r)"
+                    >
+                      <svg lucideIcon="pencil" [size]="15"></svg>
+                    </button>
+                    <button
+                      class="btn sm ghost icon"
+                      [attr.aria-label]="'Dar de baja a ' + r.nombre"
+                      title="Dar de baja"
+                      (click)="baja.set(r)"
+                    >
+                      <svg lucideIcon="trash-2" [size]="15"></svg>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5">
+                  <div class="empty">
+                    <svg lucideIcon="users" [size]="28"></svg>No hay residentes en esta vista.
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</div>
+
+@if (altaAbierta()) {
+  <div class="overlay" (click)="cerrarDialogos()">
+    <form
+      class="dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="dlg-n"
+      (click)="$event.stopPropagation()"
+      (submit)="$event.preventDefault(); registrar()"
+      novalidate
+    >
+      <div class="card-head">
+        <h3 id="dlg-n"><svg lucideIcon="user-plus"></svg>Nuevo residente</h3>
+      </div>
+      <div class="card-body form-grid">
+        <div class="field">
+          <label for="n-nom">Nombre(s) <span class="req">*</span></label>
+          <input id="n-nom" class="input" name="nom" maxlength="60" [(ngModel)]="nuevo.nombres" [class.invalid]="invalidoAlta('nombres')" />
+        </div>
+        <div class="field">
+          <label for="n-ap1">Primer apellido <span class="req">*</span></label>
+          <input id="n-ap1" class="input" name="ap1" maxlength="40" [(ngModel)]="nuevo.primer_apellido" [class.invalid]="invalidoAlta('apellido')" />
+        </div>
+        <div class="field">
+          <label for="n-ap2">Segundo apellido</label>
+          <input id="n-ap2" class="input" name="ap2" maxlength="40" [(ngModel)]="nuevo.segundo_apellido" />
+        </div>
+        <div class="field">
+          <label for="n-mat">Matrícula <span class="req">*</span></label>
+          <input id="n-mat" class="input mono" name="mat" maxlength="12" [(ngModel)]="nuevo.matricula" [class.invalid]="invalidoAlta('matricula')" />
+        </div>
+        <div class="field">
+          <label for="n-grado">Grado <span class="req">*</span></label>
+          <select id="n-grado" class="input" name="grado" [(ngModel)]="nuevo.grado">
+            @for (g of grados; track g) {
+              <option [value]="g">{{ g }}</option>
+            }
+          </select>
+        </div>
+        <div class="field">
+          <label for="n-ing">Fecha de ingreso <span class="req">*</span></label>
+          <input id="n-ing" type="date" class="input" name="ing" [(ngModel)]="nuevo.fecha_ingreso" [class.invalid]="invalidoAlta('ingreso')" />
+        </div>
+        <div class="field full">
+          <label for="n-esp">Especialidad <span class="req">*</span></label>
+          <select id="n-esp" class="input" name="esp" [(ngModel)]="nuevo.id_especialidad" [class.invalid]="invalidoAlta('especialidad')">
+            <option [ngValue]="0">Selecciona la especialidad</option>
+            @for (e of especialidades.value(); track e.id_especialidad) {
+              <option [ngValue]="e.id_especialidad">{{ e.nombre }}</option>
+            }
+          </select>
+        </div>
+        <div class="field full">
+          <label for="n-act">Actividad formativa <span class="req">*</span></label>
+          <input
+            id="n-act"
+            class="input"
+            name="act"
+            maxlength="120"
+            placeholder="p. ej. Rotación de consulta externa"
+            [(ngModel)]="nuevo.actividad"
+            [class.invalid]="invalidoAlta('actividad')"
+          />
+        </div>
+        <div class="field">
+          <label for="n-correo">Correo <span class="req">*</span></label>
+          <input id="n-correo" type="email" class="input" name="correo" autocomplete="off" [(ngModel)]="nuevo.correo" [class.invalid]="invalidoAlta('correo')" />
+        </div>
+        <div class="field">
+          <label for="n-pwd">Contraseña inicial <span class="req">*</span></label>
+          <input id="n-pwd" type="password" class="input" name="pwd" autocomplete="new-password" [(ngModel)]="nuevo.contrasena" [class.invalid]="invalidoAlta('contrasena')" />
+          <span class="help">Mínimo {{ minContrasena }} caracteres.</span>
+        </div>
+        <div class="alert info full">
+          <svg lucideIcon="lock"></svg>
+          <div>
+            <p>El residente tendrá acceso de solo lectura a los expedientes de las consultas que le vincules.</p>
+          </div>
+        </div>
+      </div>
+      <div class="card-foot">
+        <button type="button" class="btn ghost" (click)="cerrarDialogos()">Cancelar</button>
+        <button type="submit" class="btn primary" [disabled]="guardando()">
+          <svg lucideIcon="save" [size]="16"></svg>Registrar
+        </button>
+      </div>
+    </form>
+  </div>
+}
+
+@if (edicion(); as r) {
+  <div class="overlay" (click)="cerrarDialogos()">
+    <form
+      class="dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="dlg-e"
+      (click)="$event.stopPropagation()"
+      (submit)="$event.preventDefault(); guardarEdicion()"
+      novalidate
+    >
+      <div class="card-head">
+        <h3 id="dlg-e"><svg lucideIcon="pencil"></svg>Editar a {{ r.nombre }}</h3>
+      </div>
+      <div class="card-body form-grid">
+        <div class="field">
+          <label for="e-nom">Nombre(s) <span class="req">*</span></label>
+          <input id="e-nom" class="input" name="nom" maxlength="60" [(ngModel)]="datos.nombres" [class.invalid]="invalidoEdicion('nombres')" />
+        </div>
+        <div class="field">
+          <label for="e-ap1">Primer apellido <span class="req">*</span></label>
+          <input id="e-ap1" class="input" name="ap1" maxlength="40" [(ngModel)]="datos.primer_apellido" [class.invalid]="invalidoEdicion('apellido')" />
+        </div>
+        <div class="field">
+          <label for="e-ap2">Segundo apellido</label>
+          <input id="e-ap2" class="input" name="ap2" maxlength="40" [(ngModel)]="datos.segundo_apellido" />
+        </div>
+        <div class="field">
+          <label for="e-grado">Grado</label>
+          <select id="e-grado" class="input" name="grado" [(ngModel)]="datos.grado">
+            @for (g of grados; track g) {
+              <option [value]="g">{{ g }}</option>
+            }
+          </select>
+        </div>
+      </div>
+      <div class="card-foot">
+        <button type="button" class="btn ghost" (click)="cerrarDialogos()">Cancelar</button>
+        <button type="submit" class="btn primary" [disabled]="guardando()">
+          <svg lucideIcon="save" [size]="16"></svg>Guardar cambios
+        </button>
+      </div>
+    </form>
+  </div>
+}
+
+@if (actividadDe(); as r) {
+  <div class="overlay" (click)="cerrarDialogos()">
+    <form
+      class="dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="dlg-a"
+      (click)="$event.stopPropagation()"
+      (submit)="$event.preventDefault(); guardarActividad()"
+      novalidate
+    >
+      <div class="card-head">
+        <h3 id="dlg-a"><svg lucideIcon="link"></svg>Nueva actividad · {{ r.nombre }}</h3>
+      </div>
+      <div class="card-body stack">
+        <div class="field">
+          <label for="a-act">Actividad formativa <span class="req">*</span></label>
+          <input id="a-act" class="input" name="act" maxlength="120" [(ngModel)]="nuevaActividad" />
+        </div>
+        <span class="help">La actividad inicia hoy y se suma a las que ya tiene contigo.</span>
+      </div>
+      <div class="card-foot">
+        <button type="button" class="btn ghost" (click)="cerrarDialogos()">Cancelar</button>
+        <button type="submit" class="btn primary" [disabled]="guardando()">
+          <svg lucideIcon="save" [size]="16"></svg>Registrar actividad
+        </button>
+      </div>
+    </form>
+  </div>
+}
+
+@if (consultasDe(); as r) {
+  <div class="overlay" (click)="cerrarDialogos()">
+    <form
+      class="dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="dlg-c"
+      (click)="$event.stopPropagation()"
+      (submit)="$event.preventDefault(); guardarConsultas()"
+      novalidate
+    >
+      <div class="card-head">
+        <h3 id="dlg-c"><svg lucideIcon="folder-open"></svg>Vincular consultas · {{ r.nombre }}</h3>
+      </div>
+      <div class="card-body stack">
+        <div class="field">
+          <label for="c-pac">Paciente</label>
+          <select
+            id="c-pac"
+            class="input"
+            name="pac"
+            [ngModel]="pacienteId()"
+            (ngModelChange)="cambiarPaciente($event)"
+          >
+            <option [ngValue]="0">Selecciona un paciente</option>
+            @for (p of pacientes.value(); track p.id_paciente) {
+              <option [ngValue]="p.id_paciente">{{ p.nombre }} · {{ p.curp }}</option>
+            }
+          </select>
+        </div>
+        @if (pacienteId()) {
+          @if (expediente.isLoading()) {
+            <app-cargando texto="Cargando consultas…" />
+          } @else {
+            <div class="stack-sm">
+              @for (c of consultas(); track c.id_consulta) {
+                <label class="check">
+                  <input
+                    type="checkbox"
+                    [checked]="seleccionadas().includes(c.id_consulta)"
+                    (change)="alternarConsulta(c.id_consulta, $any($event.target).checked)"
+                  />
+                  <span
+                    >{{ c.fecha | fecha }} · {{ c.motivo }}
+                    @if (!c.firmada_en) {
+                      <span class="badge plain">Borrador</span>
+                    }
+                  </span>
+                </label>
+              } @empty {
+                <span class="muted small">No tienes consultas con este paciente.</span>
+              }
+            </div>
+          }
+        }
+        <span class="help">El residente podrá ver en solo lectura el expediente de esos pacientes.</span>
+      </div>
+      <div class="card-foot">
+        <button type="button" class="btn ghost" (click)="cerrarDialogos()">Cancelar</button>
+        <button type="submit" class="btn primary" [disabled]="guardando() || !seleccionadas().length">
+          <svg lucideIcon="link" [size]="16"></svg>Vincular {{ seleccionadas().length || '' }}
+        </button>
+      </div>
+    </form>
+  </div>
+}
+
+@if (baja(); as r) {
+  <div class="overlay" (click)="cerrarDialogos()">
+    <div
+      class="dialog"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="dlg-b"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="card-head">
+        <h3 id="dlg-b"><svg lucideIcon="triangle-alert"></svg>Dar de baja a {{ r.nombre }}</h3>
+      </div>
+      <div class="card-body">
+        <p>
+          Se desactiva su cuenta y termina su vinculación contigo. Sus evaluaciones se conservan en
+          el historial académico.
+        </p>
+      </div>
+      <div class="card-foot">
+        <button class="btn ghost" (click)="cerrarDialogos()">Cancelar</button>
+        <button class="btn danger" (click)="confirmarBaja()" [disabled]="guardando()">
+          <svg lucideIcon="trash-2" [size]="16"></svg>Dar de baja
+        </button>
+      </div>
+    </div>
+  </div>
+}

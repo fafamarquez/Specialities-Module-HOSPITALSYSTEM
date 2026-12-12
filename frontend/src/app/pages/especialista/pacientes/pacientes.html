@@ -1,0 +1,142 @@
+<div class="page">
+  <div class="page-head">
+    <div class="titles">
+      <div class="crumbs">
+        <span>{{ soloLectura() ? 'Formación' : 'Atención' }}</span><svg
+          lucideIcon="chevron-right"
+          [size]="12"
+        ></svg
+        ><span>{{ soloLectura() ? 'Expedientes' : 'Mis pacientes' }}</span>
+      </div>
+      <h1>{{ soloLectura() ? 'Expedientes autorizados' : 'Mis pacientes' }}</h1>
+      <p class="muted">
+        @if (soloLectura()) {
+          Pacientes de las consultas a las que te vinculó tu médico docente. Acceso en modo de
+          solo lectura.
+        } @else {
+          Pacientes con citas, interconsultas, cirugías u órdenes de hospitalización contigo.
+          Selecciona uno para abrir su expediente clínico.
+        }
+      </p>
+    </div>
+    @if (soloLectura()) {
+      <span class="badge info"><svg lucideIcon="eye" [size]="13"></svg>Solo lectura</span>
+    }
+  </div>
+
+  @if (soloLectura() && !pacientes.isLoading() && !pacientes.value().length) {
+    <div class="alert info">
+      <svg lucideIcon="link"></svg>
+      <div>
+        <strong>Aún no tienes expedientes autorizados</strong>
+        <p>
+          Cuando tu médico docente te vincule a sus consultas, aquí aparecerán los expedientes que
+          puedes consultar.
+        </p>
+      </div>
+    </div>
+  }
+
+  <div class="card">
+    <div class="card-head">
+      <h3><svg lucideIcon="users"></svg>{{ lista().length }} {{ lista().length === 1 ? 'paciente' : 'pacientes' }}</h3>
+      <div class="input-icon" style="width: min(300px, 100%)">
+        <svg lucideIcon="search" [size]="16"></svg>
+        <input
+          class="input"
+          id="buscar-paciente"
+          placeholder="Nombre o CURP"
+          aria-label="Buscar paciente"
+          [ngModel]="q()"
+          (ngModelChange)="q.set($event)"
+        />
+      </div>
+    </div>
+    @if (pacientes.isLoading()) {
+      <app-cargando texto="Cargando pacientes…" />
+    } @else {
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Paciente</th>
+              <th>CURP</th>
+              <th>Teléfono</th>
+              @if (!soloLectura()) {
+                <th>Próxima cita</th>
+              }
+              <th class="right">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (p of lista(); track p.id_paciente) {
+              @let cita = proximaCita().get(p.id_paciente);
+              <tr class="clickable" (click)="abrir(p.id_paciente)">
+                <td>
+                  <div class="person">
+                    <div class="avatar">{{ p.nombre | iniciales }}</div>
+                    <div>
+                      <div class="name">{{ p.nombre }}</div>
+                      <div class="sub">
+                        {{ p.edad }} años · {{ p.sexo === 'M' ? 'Mujer' : 'Hombre' }}
+                      </div>
+                    </div>
+                  </div>
+                </td>
+                <td><span class="mono">{{ p.curp }}</span></td>
+                <td class="num">{{ p.telefono }}</td>
+                @if (!soloLectura()) {
+                  <td class="num">
+                    @if (cita) {
+                      {{ cita.inicio | fecha }} {{ cita.inicio | fecha: 'soloHora' }}
+                      <div class="muted small">{{ cita.tipo | etiqueta }}</div>
+                    } @else {
+                      <span class="muted">Sin cita</span>
+                    }
+                  </td>
+                }
+                <td class="right">
+                  <div class="row" style="justify-content: flex-end; flex-wrap: nowrap">
+                    <button class="btn sm" (click)="$event.stopPropagation(); abrir(p.id_paciente)">
+                      <svg lucideIcon="folder-open" [size]="14"></svg>Expediente
+                    </button>
+                    @if (!soloLectura()) {
+                      <a
+                        class="btn sm"
+                        routerLink="/especialista/agenda"
+                        [queryParams]="{ paciente: p.id_paciente }"
+                        (click)="$event.stopPropagation()"
+                      >
+                        <svg lucideIcon="calendar-plus" [size]="14"></svg>Seguimiento
+                      </a>
+                    }
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td [attr.colspan]="soloLectura() ? 4 : 5">
+                  @if (pacientes.value().length) {
+                    <div class="empty">
+                      <svg lucideIcon="search" [size]="28"></svg><strong>Sin resultados</strong
+                      ><span>Prueba con otro nombre o CURP.</span>
+                    </div>
+                  } @else {
+                    <div class="empty">
+                      <svg lucideIcon="users" [size]="28"></svg><strong>Sin pacientes</strong
+                      ><span>{{
+                        soloLectura()
+                          ? 'No tienes expedientes autorizados.'
+                          : 'Aún no tienes pacientes asignados.'
+                      }}</span>
+                    </div>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+</div>

@@ -1,0 +1,323 @@
+<div class="page">
+  <div class="page-head">
+    <div class="titles">
+      <div class="crumbs">
+        <span>Atención</span><svg lucideIcon="chevron-right" [size]="12"></svg
+        ><span>Interconsultas</span>
+      </div>
+      <h1>Interconsultas de Urgencias</h1>
+      <p class="muted">
+        Toma las solicitudes de tu especialidad, registra tu valoración y autoriza el alta conjunta.
+      </p>
+    </div>
+    <div class="actions">
+      <button class="btn" (click)="items.reload()" [disabled]="items.isLoading()">
+        <svg lucideIcon="refresh-cw" [size]="16"></svg>Actualizar
+      </button>
+    </div>
+  </div>
+
+  @if (items.isLoading() && !items.value().length) {
+    <section class="card"><app-cargando texto="Cargando interconsultas…" /></section>
+  } @else {
+    <div class="grid split-r ic-grid">
+      <section class="card">
+        <div class="card-head">
+          <h3><svg lucideIcon="siren"></svg>Bandeja</h3>
+          <span class="badge plain">{{ items.value().length }}</span>
+        </div>
+        <div class="list">
+          @for (x of items.value(); track x.id_interconsulta) {
+            <button
+              class="list-item clickable ic-item"
+              [class.on]="x.id_interconsulta === sel()?.id_interconsulta"
+              (click)="seleccionar(x)"
+            >
+              <span [class]="'prio ' + x.estado"></span>
+              <div class="main">
+                <div class="row between">
+                  <span class="title">{{ x.paciente }}</span>
+                  <span class="mono muted small">{{
+                    x.solicitada_en.slice(0, 10) === hoy
+                      ? (x.solicitada_en | fecha: 'soloHora')
+                      : (x.solicitada_en | fecha)
+                  }}</span>
+                </div>
+                <div class="sub">{{ x.folio_urgencias }} · {{ x.medico_urgencias }}</div>
+                <div class="row" style="margin-top: 6px">
+                  <span [class]="x.estado | estado">{{ x.estado | etiqueta }}</span>
+                </div>
+              </div>
+            </button>
+          } @empty {
+            <div class="empty small">Sin interconsultas pendientes.</div>
+          }
+        </div>
+      </section>
+
+      @if (sel(); as i) {
+        @let d = detalle.value();
+        <section class="stack">
+          <div class="card">
+            <div class="card-head">
+              <div class="stack-sm" style="gap: 2px">
+                <span class="mono muted small">Folio {{ i.folio_urgencias }}</span>
+                <h2>{{ i.paciente }}</h2>
+              </div>
+              <span [class]="i.estado | estado">{{ i.estado | etiqueta }}</span>
+            </div>
+            <div class="card-body stack">
+              <dl class="dl">
+                <div>
+                  <dt>Solicita</dt>
+                  <dd>{{ i.medico_urgencias }}</dd>
+                </div>
+                <div>
+                  <dt>Recibida</dt>
+                  <dd>{{ i.solicitada_en | fecha: 'hora' }}</dd>
+                </div>
+              </dl>
+              <div class="motivo">
+                <span class="eyebrow">Motivo de la interconsulta</span>
+                <p>{{ i.motivo }}</p>
+              </div>
+              @if (propia() && i.estado !== 'CERRADA') {
+                <div class="shared">
+                  <svg lucideIcon="link-2" [size]="16"></svg>
+                  <span
+                    ><strong>Expediente disponible</strong> mientras atiendes la interconsulta.</span
+                  >
+                  <a class="btn sm" [routerLink]="['/especialista/expediente', i.id_paciente]"
+                    ><svg lucideIcon="folder-open" [size]="14"></svg>Abrir</a
+                  >
+                </div>
+              }
+            </div>
+            @if (i.estado === 'NUEVA') {
+              <div class="card-foot">
+                <button class="btn primary" (click)="tomar(i)" [disabled]="procesando()">
+                  <svg lucideIcon="stethoscope" [size]="16"></svg>Tomar interconsulta
+                </button>
+              </div>
+            }
+          </div>
+
+          @if (propia()) {
+            <div class="card">
+              <div class="card-head">
+                <h3><svg lucideIcon="file-text"></svg>Valoraciones del especialista</h3>
+              </div>
+              <div class="card-body stack">
+                @if (detalle.isLoading()) {
+                  <app-cargando texto="Cargando valoraciones…" />
+                }
+                @for (v of d?.valoraciones ?? []; track v.id_valoracion) {
+                  <div class="motivo">
+                    <span class="eyebrow">{{ v.registrada_en | fecha: 'hora' }}</span>
+                    <p>{{ v.valoracion }}</p>
+                    @if (v.plan) {
+                      <p class="small"><strong>Plan:</strong> {{ v.plan }}</p>
+                    }
+                    <div class="row">
+                      <a
+                        class="btn sm"
+                        routerLink="/especialista/receta"
+                        [queryParams]="{ valoracion: v.id_valoracion }"
+                        ><svg lucideIcon="pill" [size]="14"></svg>Emitir receta</a
+                      >
+                    </div>
+                  </div>
+                } @empty {
+                  @if (!detalle.isLoading()) {
+                    <span class="muted small">Aún no registras una valoración.</span>
+                  }
+                }
+
+                @if (i.estado !== 'CERRADA') {
+                  <hr class="divider" />
+                  <div class="field">
+                    <label for="valoracion">Valoración <span class="req">*</span></label>
+                    <textarea
+                      id="valoracion"
+                      class="input"
+                      rows="4"
+                      [(ngModel)]="valoracion"
+                      [class.invalid]="intentoValoracion() && !valoracion.trim()"
+                      placeholder="Hallazgos, estudios e impresión diagnóstica"
+                    ></textarea>
+                  </div>
+                  <div class="field">
+                    <label for="plan">Plan</label>
+                    <textarea id="plan" class="input" rows="2" [(ngModel)]="plan"></textarea>
+                  </div>
+                  <div class="field">
+                    <label for="dx-ic">Diagnóstico CIE-10</label>
+                    <app-selector-cie10 idCampo="dx-ic" [(seleccion)]="diagnosticos" />
+                  </div>
+                  <div class="row" style="justify-content: flex-end">
+                    <a
+                      class="btn"
+                      routerLink="/especialista/hospitalizacion"
+                      [queryParams]="{ paciente: i.id_paciente }"
+                    >
+                      <svg lucideIcon="bed-double" [size]="16"></svg>Orden de hospitalización
+                    </a>
+                    <a
+                      class="btn"
+                      routerLink="/especialista/quirofano"
+                      [queryParams]="{ interconsulta: i.id_interconsulta, paciente: i.id_paciente }"
+                    >
+                      <svg lucideIcon="siren" [size]="16"></svg>Cirugía de emergencia
+                    </a>
+                    <button
+                      class="btn primary"
+                      (click)="guardarValoracion(i)"
+                      [disabled]="procesando()"
+                    >
+                      <svg lucideIcon="save" [size]="16"></svg>Guardar valoración
+                    </button>
+                  </div>
+                }
+              </div>
+            </div>
+
+            @if (d?.valoraciones?.length) {
+              <div class="card">
+                <div class="card-head">
+                  <h3><svg lucideIcon="file-signature"></svg>Alta médica conjunta</h3>
+                  <span class="muted small">Requiere ambas firmas</span>
+                </div>
+                <div class="card-body stack">
+                  <div class="firmas">
+                    <div class="firma" [class.ok]="firmaUrgencias()">
+                      <svg
+                        [lucideIcon]="firmaUrgencias() ? 'circle-check' : 'hourglass'"
+                        [size]="22"
+                      ></svg>
+                      <div>
+                        <strong>Médico de Urgencias</strong
+                        ><span>{{ firmaUrgencias()?.firmante ?? i.medico_urgencias }}</span>
+                        <span class="st">{{
+                          firmaUrgencias()
+                            ? 'Firmó ' + (firmaUrgencias()!.firmado_en | fecha: 'hora')
+                            : 'Pendiente'
+                        }}</span>
+                      </div>
+                    </div>
+                    <div class="firma" [class.ok]="firmaEspecialista()">
+                      <svg
+                        [lucideIcon]="firmaEspecialista() ? 'circle-check' : 'hourglass'"
+                        [size]="22"
+                      ></svg>
+                      <div>
+                        <strong>Médico especialista</strong
+                        ><span>{{
+                          firmaEspecialista() ? 'Cédula ' + firmaEspecialista()!.firmante : 'Tú'
+                        }}</span>
+                        <span class="st">{{
+                          firmaEspecialista()
+                            ? 'Firmó ' + (firmaEspecialista()!.firmado_en | fecha: 'hora')
+                            : 'Pendiente de tu firma'
+                        }}</span>
+                      </div>
+                    </div>
+                  </div>
+                  @if (i.estado === 'CERRADA') {
+                    <div class="alert ok">
+                      <svg lucideIcon="circle-check"></svg>
+                      <div>
+                        <strong>Alta autorizada</strong>
+                        <p>Ambos médicos firmaron; la interconsulta quedó cerrada.</p>
+                      </div>
+                    </div>
+                  } @else {
+                    <div class="alert warn">
+                      <svg lucideIcon="lock"></svg>
+                      <div>
+                        <strong>Alta bloqueada</strong>
+                        <p>
+                          El egreso se habilita cuando firmen el médico de Urgencias y el
+                          especialista.
+                        </p>
+                      </div>
+                    </div>
+                  }
+                </div>
+                @if (!firmaEspecialista() && i.estado !== 'CERRADA') {
+                  <div class="card-foot">
+                    <button class="btn primary" (click)="abrirFirma()">
+                      <svg lucideIcon="fingerprint" [size]="16"></svg>Autorizar alta
+                    </button>
+                  </div>
+                }
+              </div>
+            }
+          }
+        </section>
+
+        @if (confirmar()) {
+          <div class="overlay" (click)="cerrarFirma()">
+            <form
+              class="dialog"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="dlg-t"
+              (click)="$event.stopPropagation()"
+              (submit)="$event.preventDefault(); firmar(i)"
+            >
+              <div class="card-head">
+                <h3 id="dlg-t"><svg lucideIcon="fingerprint"></svg>Autorizar alta conjunta</h3>
+              </div>
+              <div class="card-body stack">
+                <p>
+                  Vas a firmar el alta de <strong>{{ i.paciente }}</strong> (interconsulta
+                  {{ i.folio_urgencias }}). La firma queda registrada y no puede revocarse.
+                </p>
+                <div class="field">
+                  <label for="indicaciones">Indicaciones de egreso</label>
+                  <textarea
+                    id="indicaciones"
+                    name="indicaciones"
+                    class="input"
+                    rows="3"
+                    [(ngModel)]="indicaciones"
+                  ></textarea>
+                </div>
+                <div class="field">
+                  <label for="contrasena">Contraseña (firma electrónica)</label>
+                  <input
+                    id="contrasena"
+                    name="contrasena"
+                    class="input"
+                    type="password"
+                    autocomplete="current-password"
+                    [(ngModel)]="contrasena"
+                    [class.invalid]="errorFirma()"
+                  />
+                  @if (errorFirma()) {
+                    <span class="error" role="alert"
+                      ><svg lucideIcon="circle-alert" [size]="13"></svg>{{ errorFirma() }}</span
+                    >
+                  }
+                </div>
+              </div>
+              <div class="card-foot">
+                <button type="button" class="btn ghost" (click)="cerrarFirma()">Cancelar</button>
+                <button type="submit" class="btn primary" [disabled]="procesando()">
+                  <svg lucideIcon="file-signature" [size]="16"></svg>Firmar alta
+                </button>
+              </div>
+            </form>
+          </div>
+        }
+      } @else {
+        <section class="card">
+          <div class="empty">
+            <svg lucideIcon="siren" [size]="28"></svg><strong>Sin interconsultas</strong
+            ><span>Cuando Urgencias solicite una valoración de tu especialidad aparecerá aquí.</span>
+          </div>
+        </section>
+      }
+    </div>
+  }
+</div>

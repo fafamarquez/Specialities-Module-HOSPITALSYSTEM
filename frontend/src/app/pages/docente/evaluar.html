@@ -1,0 +1,141 @@
+<div class="page">
+  <div class="page-head">
+    <div class="titles">
+      <div class="crumbs">
+        <span>Docencia</span><svg lucideIcon="chevron-right" [size]="12"></svg
+        ><span>Evaluar residente</span>
+      </div>
+      <h1>Evaluar desempeño</h1>
+      <p class="muted">
+        Califica del {{ minimo }} al {{ maximo }} (hasta dos decimales) y deja tus comentarios. El
+        residente verá la calificación y la retroalimentación.
+      </p>
+    </div>
+  </div>
+
+  @if (cargando()) {
+    <section class="card"><app-cargando texto="Cargando residentes…" /></section>
+  } @else if (!residentes().length) {
+    <section class="card">
+      <div class="empty">
+        <svg lucideIcon="users" [size]="28"></svg>
+        <strong>No tienes residentes a tu cargo</strong>
+        <span>Registra a tus residentes para poder evaluarlos.</span>
+        <a class="btn sm" routerLink="/docente/residentes">Ir a residentes</a>
+      </div>
+    </section>
+  } @else {
+    <div class="grid split">
+      <form class="card" (submit)="$event.preventDefault(); publicar()" novalidate>
+        <fieldset class="card-body form-grid" [disabled]="publicando()" style="border: 0; margin: 0; min-width: 0">
+          <div class="field full">
+            <label for="res">Residente</label>
+            <select
+              id="res"
+              class="input"
+              name="res"
+              [ngModel]="idResidente()"
+              (ngModelChange)="idResidente.set($event)"
+            >
+              @for (r of residentes(); track r.id_residente) {
+                <option [ngValue]="r.id_residente">{{ r.nombre }} · {{ r.grado }}</option>
+              }
+            </select>
+            @if (residente()?.vinculacion; as v) {
+              <span class="help">Actividad: {{ v.actividad }} (desde {{ v.inicio | fecha }})</span>
+            }
+          </div>
+          <div class="field">
+            <label for="cal">Calificación <span class="req">*</span></label>
+            <input
+              id="cal"
+              type="number"
+              class="input num"
+              name="cal"
+              [min]="minimo"
+              [max]="maximo"
+              step="0.01"
+              [ngModel]="calificacion()"
+              (ngModelChange)="calificacion.set($event)"
+              [class.invalid]="calificacionInvalida()"
+            />
+            @if (calificacionInvalida()) {
+              <span class="error"
+                ><svg lucideIcon="circle-alert" [size]="13"></svg>De {{ minimo }} a {{ maximo }}, con
+                hasta dos decimales.</span
+              >
+            }
+          </div>
+          <div class="field" style="align-items: center">
+            <div class="score" style="width: 96px; height: 96px">
+              <svg viewBox="0 0 120 120" class="ring" aria-hidden="true">
+                <circle cx="60" cy="60" r="50" class="track" />
+                <circle
+                  cx="60"
+                  cy="60"
+                  r="50"
+                  class="val"
+                  [attr.stroke-dasharray]="circunferencia"
+                  [attr.stroke-dashoffset]="
+                    circunferencia * (1 - (calificacion() ?? 0) / maximo)
+                  "
+                />
+              </svg>
+              <div class="score-txt">
+                <strong class="num">{{ calificacion() ?? '-' }}</strong><span>de 10</span>
+              </div>
+            </div>
+          </div>
+          <div class="field full">
+            <label for="com">Comentarios <span class="req">*</span></label>
+            <textarea
+              id="com"
+              class="input"
+              rows="5"
+              name="com"
+              [maxlength]="maxComentarios"
+              [ngModel]="comentarios()"
+              (ngModelChange)="comentarios.set($event)"
+              [class.invalid]="comentariosInvalidos()"
+              placeholder="Fortalezas, áreas de mejora y compromisos"
+            ></textarea>
+            <span class="help">{{ comentarios().length }} / {{ maxComentarios }}</span>
+          </div>
+        </fieldset>
+        <div class="card-foot">
+          <button type="submit" class="btn primary" [disabled]="publicando()">
+            <svg lucideIcon="send" [size]="16"></svg>Registrar evaluación
+          </button>
+        </div>
+      </form>
+
+      <section class="card">
+        <div class="card-head">
+          <h3><svg lucideIcon="award"></svg>Historial</h3>
+          @let promedio = historial.value()?.promedio ?? null;
+          @if (promedio !== null) {
+            <span class="badge violet">Promedio {{ promedio | number: '1.2-2' }}</span>
+          }
+        </div>
+        @if (historial.isLoading()) {
+          <app-cargando texto="Cargando historial…" />
+        } @else {
+          <div class="list">
+            @for (e of historial.value()?.evaluaciones ?? []; track e.id_evaluacion) {
+              <div class="list-item" style="align-items: flex-start">
+                <div class="main">
+                  <div class="title">{{ e.actividad }}</div>
+                  <div class="sub">{{ e.evaluada_en | fecha }} · {{ e.docente }}</div>
+                  <p class="small" style="color: var(--text-2)">{{ e.comentarios }}</p>
+                </div>
+                <strong class="num">{{ e.calificacion | number: '1.2-2' }}</strong>
+              </div>
+            } @empty {
+              <div class="empty small">Este residente aún no tiene evaluaciones.</div>
+            }
+          </div>
+        }
+      </section>
+    </div>
+  }
+</div>

@@ -1,0 +1,323 @@
+<div class="page">
+  <div class="page-head">
+    <div class="titles">
+      <div class="crumbs">
+        <span>Quirófano</span><svg lucideIcon="chevron-right" [size]="12"></svg
+        ><span>Solicitar quirófano</span>
+      </div>
+      <h1>Solicitud de quirófano</h1>
+      <p class="muted">
+        Describe la cirugía y el sistema asigna la sala y el horario dentro de tu jornada o hasta
+        2 horas antes o después, buscando desde la fecha preferida y hasta 14 días después.
+      </p>
+    </div>
+    <div class="actions">
+      <a class="btn" routerLink="/especialista/cirugias"
+        ><svg lucideIcon="scissors" [size]="16"></svg>Mis cirugías</a
+      >
+    </div>
+  </div>
+
+  @if (resultado(); as r) {
+    <section class="card">
+      <div class="card-head">
+        <h3><svg lucideIcon="circle-check"></svg>Cirugía programada</h3>
+        <span [class]="r.estado | estado">{{ r.estado | etiqueta }}</span>
+      </div>
+      <div class="card-body stack">
+        @if (r.programacion; as p) {
+          <div class="big-slot" [class.em]="r.es_emergencia">
+            <span class="q">{{ p.quirofano ?? '-' }}</span>
+            <div>
+              <strong
+                >{{ p.inicio | fecha: 'larga' }} · {{ p.inicio | fecha: 'soloHora' }} a
+                {{ p.fin | fecha: 'soloHora' }} h</strong
+              >
+              <span>{{ r.es_emergencia ? 'Emergencia de Urgencias' : 'Cirugía programada' }}</span>
+            </div>
+          </div>
+        }
+        <p>{{ r.mensaje }}</p>
+        <dl class="dl" style="grid-template-columns: 1fr 1fr">
+          <div>
+            <dt>Paciente</dt>
+            <dd>{{ r.paciente }}</dd>
+          </div>
+          <div>
+            <dt>Procedimiento</dt>
+            <dd>{{ r.procedimiento }}</dd>
+          </div>
+          <div>
+            <dt>Anestesiólogo</dt>
+            <dd>{{ r.anestesiologo }}</dd>
+          </div>
+          <div>
+            <dt>Médico asistente</dt>
+            <dd>{{ r.medico_asistente ?? 'Sin asistente' }}</dd>
+          </div>
+          <div>
+            <dt>Enfermeros</dt>
+            <dd>{{ r.num_enfermeros }}</dd>
+          </div>
+          <div>
+            <dt>Sangre</dt>
+            <dd>{{ r.requiere_sangre ? 'Requiere reserva' : 'No requiere' }}</dd>
+          </div>
+          <div>
+            <dt>Residentes</dt>
+            <dd>{{ r.permite_residentes ? 'Pueden solicitar participar' : 'No admite' }}</dd>
+          </div>
+          <div>
+            <dt>Insumos</dt>
+            <dd>{{ r.insumos.length }}</dd>
+          </div>
+        </dl>
+      </div>
+      <div class="card-foot">
+        <button class="btn ghost" (click)="nuevaSolicitud()">Nueva solicitud</button>
+        <a class="btn primary" routerLink="/especialista/cirugias"
+          ><svg lucideIcon="scissors" [size]="16"></svg>Ver mis cirugías</a
+        >
+      </div>
+    </section>
+  } @else {
+    @if (sinEspacio()) {
+      <div class="alert danger">
+        <svg lucideIcon="calendar-x"></svg>
+        <div>
+          <strong>No hay quirófano disponible</strong>
+          <p>{{ sinEspacio() }} Prueba con otra fecha preferida.</p>
+        </div>
+      </div>
+    }
+    <form class="card" (submit)="$event.preventDefault(); solicitar()" novalidate>
+      <div class="card-head">
+        <h3><svg lucideIcon="clipboard-list"></svg>Datos de la cirugía</h3>
+      </div>
+      @if (pacientes.isLoading()) {
+        <app-cargando texto="Cargando tus pacientes y procedimientos…" />
+      } @else {
+        <fieldset
+          class="card-body form-grid"
+          [disabled]="enviando()"
+          style="border: 0; margin: 0; min-width: 0"
+        >
+          <div class="field full">
+            <label id="prioridad">Prioridad</label>
+            <div class="segmented" role="radiogroup" aria-labelledby="prioridad">
+              <button
+                type="button"
+                role="radio"
+                [attr.aria-checked]="!esEmergencia()"
+                [class.on]="!esEmergencia()"
+                (click)="cambiarEmergencia(false)"
+              >
+                Programada
+              </button>
+              <button
+                type="button"
+                role="radio"
+                [attr.aria-checked]="esEmergencia()"
+                [class.on]="esEmergencia()"
+                (click)="cambiarEmergencia(true)"
+              >
+                <svg lucideIcon="siren" [size]="14"></svg>Emergencia de Urgencias
+              </button>
+            </div>
+            @if (esEmergencia()) {
+              <span class="help"
+                >Una emergencia proviene de una interconsulta de Urgencias del mismo paciente.</span
+              >
+            }
+          </div>
+          @if (esEmergencia()) {
+            <div class="field full">
+              <label for="ic">Interconsulta de Urgencias <span class="req">*</span></label>
+              <select
+                id="ic"
+                class="input"
+                name="ic"
+                [ngModel]="idInterconsulta()"
+                (ngModelChange)="idInterconsulta.set($event)"
+                [class.invalid]="invalido('interconsulta')"
+              >
+                <option [ngValue]="0">Selecciona la interconsulta</option>
+                @for (ic of interconsultas(); track ic.id_interconsulta) {
+                  <option [ngValue]="ic.id_interconsulta">
+                    {{ ic.folio_urgencias }} · {{ ic.paciente }} · {{ ic.estado | etiqueta }}
+                  </option>
+                }
+              </select>
+              @if (!interconsultas().length) {
+                <span class="help">No tienes interconsultas asignadas en curso.</span>
+              }
+            </div>
+          }
+          <div class="field">
+            <label for="pac">Paciente <span class="req">*</span></label>
+            <select
+              id="pac"
+              class="input"
+              name="pac"
+              [ngModel]="idPaciente()"
+              (ngModelChange)="idPaciente.set($event)"
+              [disabled]="esEmergencia() && !!idInterconsulta()"
+              [class.invalid]="invalido('paciente')"
+            >
+              <option [ngValue]="0">Selecciona un paciente</option>
+              @for (p of pacientes.value(); track p.id_paciente) {
+                <option [ngValue]="p.id_paciente">{{ p.nombre }} · {{ p.curp }}</option>
+              }
+            </select>
+          </div>
+          <div class="field">
+            <label for="proc">Procedimiento <span class="req">*</span></label>
+            <select
+              id="proc"
+              class="input"
+              name="proc"
+              [ngModel]="idProcedimiento()"
+              (ngModelChange)="idProcedimiento.set($event)"
+              [class.invalid]="invalido('procedimiento')"
+            >
+              <option [ngValue]="0">Selecciona un procedimiento</option>
+              @for (p of procedimientos(); track p.id_procedimiento) {
+                <option [ngValue]="p.id_procedimiento">{{ p.nombre }}</option>
+              }
+            </select>
+            @if (procedimiento(); as p) {
+              <span class="help"
+                >Duración estimada: {{ p.duracion_estimada_min }} min · Tarifa:
+                {{ p.tarifa_vigente | mxn }}</span
+              >
+            } @else if (!procedimientos().length) {
+              <span class="help">Tu especialidad no tiene procedimientos en el catálogo.</span>
+            }
+          </div>
+          <div class="field">
+            <label for="fecha">Fecha preferida <span class="req">*</span></label>
+            <input
+              id="fecha"
+              type="date"
+              class="input"
+              name="fecha"
+              [min]="hoy"
+              [(ngModel)]="fechaPreferida"
+              [class.invalid]="invalido('fecha')"
+            />
+          </div>
+          <div class="field">
+            <label for="anes">Anestesiólogo <span class="req">*</span></label>
+            <input
+              id="anes"
+              class="input"
+              name="anes"
+              maxlength="120"
+              [(ngModel)]="anestesiologo"
+              [class.invalid]="invalido('anestesiologo')"
+            />
+          </div>
+          <div class="field">
+            <label for="asis">Médico asistente</label>
+            <input
+              id="asis"
+              class="input"
+              name="asis"
+              maxlength="120"
+              [(ngModel)]="medicoAsistente"
+            />
+          </div>
+          <div class="field">
+            <label for="enf">Número de enfermeros <span class="req">*</span></label>
+            <input
+              id="enf"
+              type="number"
+              min="1"
+              class="input"
+              name="enf"
+              [(ngModel)]="numEnfermeros"
+              [class.invalid]="invalido('enfermeros')"
+            />
+          </div>
+          <div class="field">
+            <span class="label">Requerimientos</span>
+            <div class="stack-sm">
+              <label class="check">
+                <input type="checkbox" name="sangre" [(ngModel)]="requiereSangre" />Requiere
+                reserva de sangre
+              </label>
+              <label class="check">
+                <input type="checkbox" name="res" [(ngModel)]="permiteResidentes" />Abrir a
+                residentes R3 y R4
+              </label>
+            </div>
+          </div>
+          <div class="field full">
+            <label for="just">Justificación <span class="req">*</span></label>
+            <textarea
+              id="just"
+              class="input"
+              name="just"
+              rows="3"
+              maxlength="500"
+              [(ngModel)]="justificacion"
+              [class.invalid]="invalido('justificacion')"
+            ></textarea>
+          </div>
+          <div class="field full">
+            <span class="label">Insumos especiales</span>
+            @if (insumos().length) {
+              <div class="list">
+                @for (ins of insumos(); track $index) {
+                  <div class="list-item">
+                    <div class="main">
+                      <div class="title">{{ ins.descripcion }}</div>
+                      <div class="sub">Cantidad: {{ ins.cantidad }}</div>
+                    </div>
+                    <button
+                      type="button"
+                      class="btn sm ghost icon"
+                      (click)="quitarInsumo($index)"
+                      [attr.aria-label]="'Quitar ' + ins.descripcion"
+                    >
+                      <svg lucideIcon="trash-2" [size]="15"></svg>
+                    </button>
+                  </div>
+                }
+              </div>
+            }
+            <div class="row" style="gap: 8px; flex-wrap: wrap">
+              <input
+                class="input"
+                style="flex: 1 1 220px"
+                name="insumo"
+                maxlength="120"
+                placeholder="Descripción del insumo"
+                aria-label="Descripción del insumo"
+                [(ngModel)]="insumoDescripcion"
+              />
+              <input
+                class="input"
+                style="width: 110px"
+                type="number"
+                min="1"
+                name="cantidad"
+                aria-label="Cantidad"
+                [(ngModel)]="insumoCantidad"
+              />
+              <button type="button" class="btn" (click)="agregarInsumo()">
+                <svg lucideIcon="plus" [size]="16"></svg>Agregar
+              </button>
+            </div>
+          </div>
+        </fieldset>
+        <div class="card-foot">
+          <button type="submit" class="btn primary" [disabled]="enviando()">
+            <svg lucideIcon="calendar-clock" [size]="16"></svg
+            >{{ enviando() ? 'Buscando quirófano…' : 'Solicitar y asignar quirófano' }}
+          </button>
+        </div>
+      }
+    </form>
+  }
+</div>

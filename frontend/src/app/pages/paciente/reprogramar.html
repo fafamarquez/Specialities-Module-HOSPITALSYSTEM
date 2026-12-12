@@ -1,0 +1,126 @@
+<div class="publico">
+  <header class="marca">
+    <div class="marca-ico"><svg lucideIcon="heart-pulse" [size]="18"></svg></div>
+    <div>
+      <strong>MedEspecialidad</strong>
+      <span>Complejo Hospitalario</span>
+    </div>
+  </header>
+
+  <section class="card phone">
+    @let d = datos.value();
+    @if (datos.isLoading()) {
+      <app-cargando texto="Cargando tu cita…" />
+    } @else if (errorEnlace() || !d) {
+      <div class="empty">
+        <svg lucideIcon="calendar-x" [size]="28"></svg>
+        <strong>No se puede usar este enlace</strong>
+        <span>{{ errorEnlace() || 'Revisa el enlace que recibiste.' }}</span>
+      </div>
+    } @else if (resultado(); as r) {
+      <div class="card-body stack" style="align-items: center; text-align: center; padding-block: 36px">
+        <div class="ok-ring"><svg lucideIcon="circle-check" [size]="34"></svg></div>
+        <h2>Cita reprogramada</h2>
+        <p class="muted">{{ r.mensaje }}</p>
+        <p class="small muted">Recibirás la confirmación por SMS o correo. Este enlace ya no se puede volver a usar.</p>
+      </div>
+    } @else {
+      @let c = d.cita;
+      <div class="card-body stack">
+        <div class="stack-sm">
+          <span class="eyebrow">Tu cita actual</span>
+          <h2>{{ c.especialidad }}</h2>
+          <span class="small"
+            >{{ c.inicio | fecha: 'larga' }} · {{ c.inicio | fecha: 'soloHora' }} h ·
+            {{ c.medico }}</span
+          >
+          @if (c.estado === 'REASIGNADA') {
+            <div class="alert warn">
+              <svg lucideIcon="refresh-cw"></svg>
+              <div>
+                <p>
+                  Tu médico no estará disponible y te reasignamos con {{ c.medico }} a la misma
+                  hora. Si te queda bien, no tienes que hacer nada; si no, elige otra fecha.
+                </p>
+              </div>
+            </div>
+          }
+        </div>
+
+        <hr class="divider" />
+
+        <div class="stack-sm">
+          <h3>Elige una nueva fecha</h3>
+          @if (d.opciones.length > 1) {
+            <div class="field">
+              <label for="med">Médico</label>
+              <select
+                id="med"
+                class="input"
+                [ngModel]="idMedico()"
+                (ngModelChange)="idMedico.set($event)"
+              >
+                @for (o of d.opciones; track o.id_medico) {
+                  <option [ngValue]="o.id_medico">{{ o.medico }}</option>
+                }
+              </select>
+            </div>
+          }
+        </div>
+
+        @if (!dias().length) {
+          <div class="alert warn">
+            <svg lucideIcon="triangle-alert"></svg>
+            <div>
+              <strong>Sin horarios disponibles</strong>
+              <p>No hay espacios libres en los próximos 14 días. Comunícate al teléfono del complejo.</p>
+            </div>
+          </div>
+        } @else {
+          <div class="days">
+            @for (dd of dias(); track dd.fecha) {
+              <button type="button" class="day" [class.on]="dia() === dd.fecha" (click)="dia.set(dd.fecha)">
+                <span>{{ dd.diaSemana }}</span><strong>{{ dd.dia }} {{ dd.mes }}</strong
+                ><small>{{ dd.bloques.length }} libres</small>
+              </button>
+            }
+          </div>
+          <div class="row">
+            @for (b of bloquesDelDia(); track b) {
+              <button type="button" class="chip mono" [class.on]="bloque() === b" (click)="bloque.set(b)">
+                {{ horaDe(b) }}
+              </button>
+            }
+          </div>
+          @if (error()) {
+            <div class="alert danger" role="alert">
+              <svg lucideIcon="circle-x"></svg>
+              <div><p>{{ error() }}</p></div>
+            </div>
+          }
+          <button class="btn primary block" (click)="reprogramar()" [disabled]="guardando() || !bloque()">
+            <svg lucideIcon="calendar-days" [size]="16"></svg
+            >{{ guardando() ? 'Guardando…' : 'Confirmar nueva fecha' }}
+          </button>
+        }
+      </div>
+
+      @if (d.historial.length > 1) {
+        <details class="historial">
+          <summary>Tus citas de especialidad</summary>
+          <div class="list">
+            @for (h of d.historial; track h.id_cita) {
+              <div class="list-item">
+                <div class="main">
+                  <div class="title">{{ h.especialidad }} · {{ h.medico }}</div>
+                  <div class="sub">{{ h.inicio | fecha: 'hora' }}</div>
+                </div>
+                <span [class]="h.estado | estado">{{ h.estado | etiqueta }}</span>
+              </div>
+            }
+          </div>
+        </details>
+      }
+    }
+  </section>
+</div>

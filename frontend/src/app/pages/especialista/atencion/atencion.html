@@ -1,0 +1,370 @@
+@let a = atencion.value();
+<div class="page">
+  <div class="page-head">
+    <div class="titles">
+      <div class="crumbs">
+        <a routerLink="/especialista/agenda">Agenda</a
+        ><svg lucideIcon="chevron-right" [size]="12"></svg>
+        @if (a) {
+          <a [routerLink]="['/especialista/expediente', a.paciente.id_paciente]">{{
+            a.paciente.nombre
+          }}</a
+          ><svg lucideIcon="chevron-right" [size]="12"></svg>
+        }
+        <span>Atención especializada</span>
+      </div>
+      <h1>
+        Atención especializada
+        @if (a) {
+          — cita de las {{ a.cita.inicio | fecha: 'soloHora' }}
+        }
+      </h1>
+    </div>
+  </div>
+
+  @if (atencion.isLoading()) {
+    <section class="card"><app-cargando texto="Cargando la cita…" /></section>
+  } @else if (!a) {
+    <section class="card">
+      <div class="empty">
+        <svg lucideIcon="folder-open" [size]="28"></svg>
+        <strong>No se pudo abrir la cita</strong>
+        <span>Verifica que la cita exista y esté asignada a ti.</span>
+        <a class="btn sm" routerLink="/especialista/agenda">Volver a la agenda</a>
+      </div>
+    </section>
+  } @else {
+    @let p = a.paciente;
+    @let c = consulta();
+    <div class="grid split">
+      <div class="stack">
+        @if (firmada() && c) {
+          <div class="alert ok">
+            <svg lucideIcon="badge-check"></svg>
+            <div>
+              <strong>Consulta firmada el {{ c.firmada_en | fecha: 'hora' }}</strong>
+              <p>La nota quedó validada en el expediente y ya no puede modificarse.</p>
+            </div>
+          </div>
+          <section class="card">
+            <div class="card-head">
+              <h3><svg lucideIcon="clipboard-list"></svg>{{ c.motivo }}</h3>
+            </div>
+            <div class="card-body stack-sm">
+              <p class="note">{{ c.nota_evolucion }}</p>
+              @if (c.plan_tratamiento) {
+                <p class="small"><strong>Plan:</strong> {{ c.plan_tratamiento }}</p>
+              }
+            </div>
+            <div class="card-foot">
+              <a class="btn ghost" [routerLink]="['/especialista/expediente', p.id_paciente]"
+                >Ver expediente</a
+              >
+              <button type="button" class="btn" (click)="reporte()">
+                <svg lucideIcon="file-text" [size]="16"></svg>Reporte PDF
+              </button>
+              <a
+                class="btn"
+                routerLink="/especialista/agenda"
+                [queryParams]="{ paciente: p.id_paciente }"
+                ><svg lucideIcon="calendar-plus" [size]="16"></svg>Agendar seguimiento</a
+              >
+              <a
+                class="btn primary"
+                routerLink="/especialista/receta"
+                [queryParams]="{ consulta: c.id_consulta }"
+                ><svg lucideIcon="pill" [size]="16"></svg>Emitir receta</a
+              >
+            </div>
+          </section>
+        } @else {
+          @if (bloqueo()) {
+            <div class="alert warn">
+              <svg lucideIcon="lock"></svg>
+              <div>
+                <strong>No disponible</strong>
+                <p>{{ bloqueo() }}</p>
+              </div>
+            </div>
+          }
+          @if (conflicto()) {
+            <div class="alert danger">
+              <svg lucideIcon="triangle-alert"></svg>
+              <div>
+                <strong>Otro usuario modificó esta consulta</strong>
+                <p>Recarga la versión vigente antes de volver a guardar.</p>
+                <button type="button" class="btn sm" (click)="recargar()">
+                  <svg lucideIcon="refresh-cw" [size]="14"></svg>Recargar
+                </button>
+              </div>
+            </div>
+          }
+          <form class="stack" (submit)="$event.preventDefault(); guardar(true)" novalidate>
+            <fieldset
+              class="stack"
+              [disabled]="!!bloqueo() || guardando()"
+              style="border: 0; padding: 0; margin: 0; min-width: 0"
+            >
+              <section class="card">
+                <div class="card-head">
+                  <h3><svg lucideIcon="clipboard-list"></svg>Motivo de la consulta</h3>
+                  @if (c) {
+                    <span class="badge plain">Borrador · versión {{ c.version }}</span>
+                  }
+                </div>
+                <div class="card-body form-grid">
+                  <div class="field full">
+                    <label for="motivo">Motivo <span class="req">*</span></label>
+                    <textarea
+                      id="motivo"
+                      class="input"
+                      name="motivo"
+                      rows="2"
+                      maxlength="500"
+                      [(ngModel)]="motivo"
+                      [class.invalid]="invalido('motivo')"
+                    ></textarea>
+                    @if (invalido('motivo')) {
+                      <span class="error"
+                        ><svg lucideIcon="circle-alert" [size]="13"></svg>Indica el motivo de la
+                        consulta.</span
+                      >
+                    }
+                  </div>
+                </div>
+              </section>
+
+              <section class="card">
+                <div class="card-head">
+                  <h3><svg lucideIcon="heart-pulse"></svg>Signos vitales</h3>
+                  <span class="muted small"
+                    >IMC calculado: <strong>{{ imc() }}</strong></span
+                  >
+                </div>
+                <div
+                  class="card-body form-grid"
+                  style="grid-template-columns: repeat(auto-fit, minmax(130px, 1fr))"
+                >
+                  <div class="field">
+                    <label for="peso">Peso (kg) <span class="req">*</span></label>
+                    <input
+                      id="peso"
+                      type="number"
+                      step="0.1"
+                      min="0.5"
+                      max="400"
+                      class="input"
+                      name="peso"
+                      [(ngModel)]="peso"
+                      [class.invalid]="invalido('peso')"
+                    />
+                  </div>
+                  <div class="field">
+                    <label for="talla">Talla (cm) <span class="req">*</span></label>
+                    <input
+                      id="talla"
+                      type="number"
+                      step="0.1"
+                      min="30"
+                      max="250"
+                      class="input"
+                      name="talla"
+                      [(ngModel)]="talla"
+                      [class.invalid]="invalido('talla')"
+                    />
+                  </div>
+                  <div class="field">
+                    <label for="sis">T/A sistólica</label>
+                    <input
+                      id="sis"
+                      type="number"
+                      min="50"
+                      max="260"
+                      class="input"
+                      name="sis"
+                      [(ngModel)]="sistolica"
+                      [class.invalid]="invalido('ta')"
+                    />
+                  </div>
+                  <div class="field">
+                    <label for="dia">T/A diastólica</label>
+                    <input
+                      id="dia"
+                      type="number"
+                      min="30"
+                      max="160"
+                      class="input"
+                      name="dia"
+                      [(ngModel)]="diastolica"
+                      [class.invalid]="invalido('ta')"
+                    />
+                  </div>
+                  <div class="field">
+                    <label for="fc">FC (lpm)</label>
+                    <input
+                      id="fc"
+                      type="number"
+                      min="20"
+                      max="250"
+                      class="input"
+                      name="fc"
+                      [(ngModel)]="fc"
+                    />
+                  </div>
+                  <div class="field">
+                    <label for="temp">Temp. (°C)</label>
+                    <input
+                      id="temp"
+                      type="number"
+                      step="0.1"
+                      min="30"
+                      max="45"
+                      class="input"
+                      name="temp"
+                      [(ngModel)]="temp"
+                    />
+                  </div>
+                </div>
+                @if (invalido('peso') || invalido('talla') || invalido('ta')) {
+                  <div class="card-body" style="padding-top: 0">
+                    <span class="error"
+                      ><svg lucideIcon="circle-alert" [size]="13"></svg>Peso (0.5 a 400 kg) y talla
+                      (30 a 250 cm) son obligatorios al registrar signos; la T/A lleva sistólica y
+                      diastólica.</span
+                    >
+                  </div>
+                }
+              </section>
+
+              <section class="card">
+                <div class="card-head">
+                  <h3><svg lucideIcon="stethoscope"></svg>Diagnóstico y evolución</h3>
+                </div>
+                <div class="card-body form-grid">
+                  <div class="field full">
+                    <label for="dx">Diagnósticos CIE-10 <span class="req">*</span></label>
+                    <app-selector-cie10
+                      idCampo="dx"
+                      [(seleccion)]="diagnosticos"
+                      [invalido]="invalido('principal')"
+                    />
+                    @if (!diagnosticos().length) {
+                      <span class="help">Agrega al menos el diagnóstico principal para firmar.</span>
+                    }
+                    @if (invalido('principal')) {
+                      <span class="error"
+                        ><svg lucideIcon="circle-alert" [size]="13"></svg>La consulta se firma con un
+                        diagnóstico principal.</span
+                      >
+                    }
+                  </div>
+                  <div class="field full">
+                    <label for="nota">Nota de evolución <span class="req">*</span></label>
+                    <textarea
+                      id="nota"
+                      class="input"
+                      name="nota"
+                      rows="5"
+                      [(ngModel)]="nota"
+                      [class.invalid]="invalido('nota')"
+                      placeholder="Evolución, exploración física e interpretación de estudios"
+                    ></textarea>
+                    @if (invalido('nota')) {
+                      <span class="error"
+                        ><svg lucideIcon="circle-alert" [size]="13"></svg>Escribe la nota de
+                        evolución.</span
+                      >
+                    }
+                  </div>
+                  <div class="field full">
+                    <label for="plan">Plan de tratamiento</label>
+                    <textarea id="plan" class="input" name="plan" rows="3" [(ngModel)]="plan"></textarea>
+                    <span class="help"
+                      >Una vez firmada, la consulta queda validada y ya no puede modificarse.</span
+                    >
+                  </div>
+                </div>
+                <div class="card-foot">
+                  <a class="btn ghost" [routerLink]="['/especialista/expediente', p.id_paciente]"
+                    >Cancelar</a
+                  >
+                  <button type="button" class="btn" (click)="guardar(false)" [disabled]="guardando()">
+                    <svg lucideIcon="save" [size]="16"></svg>Guardar borrador
+                  </button>
+                  <button type="submit" class="btn primary" [disabled]="guardando()">
+                    <svg lucideIcon="badge-check" [size]="16"></svg>Firmar consulta
+                  </button>
+                </div>
+              </section>
+            </fieldset>
+          </form>
+        }
+      </div>
+
+      <aside class="stack">
+        <section class="card">
+          <div class="card-body stack-sm">
+            <div class="person">
+              <div class="avatar">{{ p.nombre | iniciales }}</div>
+              <div>
+                <div class="name">{{ p.nombre }}</div>
+                <div class="sub mono">{{ p.curp }} · {{ p.edad }} años</div>
+              </div>
+            </div>
+            <hr class="divider" />
+            <dl class="dl" style="grid-template-columns: 1fr 1fr">
+              <div>
+                <dt>Cita</dt>
+                <dd>{{ a.cita.inicio | fecha: 'hora' }}</dd>
+              </div>
+              <div>
+                <dt>Estado</dt>
+                <dd><span [class]="a.cita.estado | estado">{{ a.cita.estado | etiqueta }}</span></dd>
+              </div>
+              <div>
+                <dt>Sexo</dt>
+                <dd>{{ p.sexo === 'M' ? 'Mujer' : 'Hombre' }}</dd>
+              </div>
+              <div>
+                <dt>Consultas previas</dt>
+                <dd>{{ expediente.value()?.consultas?.length ?? '-' }}</dd>
+              </div>
+            </dl>
+          </div>
+        </section>
+        <section class="card">
+          <div class="card-head">
+            <h3><svg lucideIcon="trending-up"></svg>Tendencia T/A sistólica</h3>
+          </div>
+          <div class="card-body">
+            @if (tendencia(); as t) {
+              <svg viewBox="0 0 300 110" class="spark" role="img" [attr.aria-label]="t.descripcion">
+                <line x1="20" y1="20" x2="290" y2="20" class="grid-l" />
+                <line x1="20" y1="55" x2="290" y2="55" class="grid-l" />
+                <line x1="20" y1="90" x2="290" y2="90" class="grid-l" />
+                <text x="0" y="24" class="lbl">{{ t.max }}</text>
+                <text x="0" y="59" class="lbl">{{ t.medio }}</text>
+                <text x="0" y="94" class="lbl">{{ t.min }}</text>
+                <polyline [attr.points]="t.linea" class="line" />
+                @for (pt of t.puntos; track $index; let ultimo = $last) {
+                  <circle
+                    [attr.cx]="pt.x"
+                    [attr.cy]="pt.y"
+                    [attr.r]="ultimo ? 5 : 3.5"
+                    class="pt"
+                    [class.end]="ultimo"
+                  />
+                  <text [attr.x]="pt.x - 12" y="108" class="lbl">{{ pt.etiqueta }}</text>
+                }
+              </svg>
+            } @else {
+              <span class="muted small"
+                >Se necesitan al menos dos consultas con T/A para mostrar la tendencia.</span
+              >
+            }
+          </div>
+        </section>
+      </aside>
+    </div>
+  }
+</div>

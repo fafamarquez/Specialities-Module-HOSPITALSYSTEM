@@ -1,0 +1,180 @@
+<div class="page">
+  <div class="page-head">
+    <div class="titles">
+      <div class="crumbs">
+        <span>Personal</span><svg lucideIcon="chevron-right" [size]="12"></svg
+        ><span>Disponibilidad</span>
+      </div>
+      <h1>Disponibilidad médica</h1>
+      <p class="muted">
+        Jornada laboral y ausencias. Al registrar una ausencia, las citas afectadas se reasignan a
+        otro especialista de la misma especialidad; si no hay, el paciente recibe un enlace para
+        reprogramar.
+      </p>
+    </div>
+    <div class="field" style="min-width: min(360px, 100%)">
+      <label for="medico">Médico</label>
+      <select
+        id="medico"
+        class="input"
+        [ngModel]="idMedico()"
+        (ngModelChange)="idMedico.set($event)"
+      >
+        @for (m of medicos.value(); track m.id_medico) {
+          <option [ngValue]="m.id_medico">{{ m.nombre }} · {{ m.especialidad }}</option>
+        }
+      </select>
+    </div>
+  </div>
+
+  @if (medicos.isLoading()) {
+    <section class="card"><app-cargando texto="Cargando médicos…" /></section>
+  } @else if (medico(); as m) {
+    <div class="grid split">
+      <div class="stack">
+        <section class="card">
+          <div class="card-head">
+            <h3><svg lucideIcon="calendar-x"></svg>Registrar ausencia</h3>
+          </div>
+          <form class="card-body form-grid" (submit)="$event.preventDefault(); registrar()" novalidate>
+            <div class="field">
+              <label for="a-tipo">Tipo <span class="req">*</span></label>
+              <select id="a-tipo" class="input" name="tipo" [(ngModel)]="idTipo" [class.invalid]="invalido('tipo')">
+                <option [ngValue]="0">Selecciona</option>
+                @for (t of catalogos.value().tipos_ausencia; track t.id_tipo_ausencia) {
+                  <option [ngValue]="t.id_tipo_ausencia">{{ t.nombre | etiqueta }}</option>
+                }
+              </select>
+            </div>
+            <div class="field">
+              <label for="a-mot">Motivo</label>
+              <input id="a-mot" class="input" name="motivo" maxlength="255" [(ngModel)]="motivo" />
+            </div>
+            <div class="field">
+              <label for="a-ini">Inicio <span class="req">*</span></label>
+              <input
+                id="a-ini"
+                type="datetime-local"
+                class="input"
+                name="inicio"
+                [(ngModel)]="inicio"
+                [class.invalid]="invalido('inicio')"
+              />
+            </div>
+            <div class="field">
+              <label for="a-fin">Fin <span class="req">*</span></label>
+              <input
+                id="a-fin"
+                type="datetime-local"
+                class="input"
+                name="fin"
+                [(ngModel)]="fin"
+                [class.invalid]="invalido('fin')"
+              />
+            </div>
+            <div class="field full" style="align-items: flex-end">
+              <button type="submit" class="btn primary" [disabled]="registrando()">
+                <svg lucideIcon="calendar-sync" [size]="16"></svg
+                >{{ registrando() ? 'Reasignando citas…' : 'Registrar y reasignar citas' }}
+              </button>
+            </div>
+          </form>
+          @if (resultado(); as r) {
+            <div class="card-body" style="border-top: 1px solid var(--border)">
+              <div [class]="r.resumen.pendientes.length ? 'alert warn' : 'alert ok'">
+                <svg [lucideIcon]="r.resumen.pendientes.length ? 'triangle-alert' : 'circle-check'"></svg>
+                <div>
+                  <strong>{{ r.mensaje }}</strong>
+                  @for (x of r.resumen.reasignadas; track x.id_cita) {
+                    <p>Cita {{ x.id_cita }} → {{ medicoNuevo(x.id_medico_nuevo) }}</p>
+                  }
+                  @for (x of r.resumen.pendientes; track x.id_cita) {
+                    <p>Cita {{ x.id_cita }}: {{ x.mensaje }}</p>
+                  }
+                </div>
+              </div>
+            </div>
+          }
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h3><svg lucideIcon="clipboard-list"></svg>Ausencias registradas</h3>
+          </div>
+          @if (ausencias.isLoading()) {
+            <app-cargando texto="Cargando ausencias…" />
+          } @else {
+            <div class="list">
+              @for (a of ausencias.value(); track a.id_ausencia) {
+                <div class="list-item">
+                  <div class="main">
+                    <div class="title">{{ tipoAusencia(a) | etiqueta }}</div>
+                    <div class="sub">
+                      {{ a.inicio | fecha: 'hora' }} → {{ a.fin | fecha: 'hora' }}
+                      @if (a.motivo) {
+                        · {{ a.motivo }}
+                      }
+                    </div>
+                  </div>
+                  <span class="small muted">Registrada {{ a.registrada_en | fecha }}</span>
+                </div>
+              } @empty {
+                <div class="empty small">Sin ausencias registradas.</div>
+              }
+            </div>
+          }
+        </section>
+      </div>
+
+      <aside class="stack">
+        <section class="card">
+          <div class="card-head">
+            <h3><svg lucideIcon="clock"></svg>Jornada laboral</h3>
+          </div>
+          <div class="card-body stack">
+            <div class="field">
+              <label for="jor">Jornada</label>
+              <select
+                id="jor"
+                class="input"
+                [ngModel]="idJornada()"
+                (ngModelChange)="idJornada.set($event)"
+              >
+                @for (j of catalogos.value().jornadas; track j.id_jornada) {
+                  <option [ngValue]="j.id_jornada">
+                    {{ j.nombre | etiqueta }} ({{ j.hora_entrada.slice(0, 5) }}-{{ j.hora_salida.slice(0, 5) }})
+                  </option>
+                }
+              </select>
+            </div>
+            <div class="stack-sm">
+              <span class="eyebrow">Consulta externa</span>
+              @for (h of horariosConsulta(); track h.inicio) {
+                <span class="mono">{{ h.inicio }} a {{ h.fin }} h</span>
+              } @empty {
+                <span class="muted small">Sin horario de consulta en esta jornada.</span>
+              }
+              <span class="small muted">Lunes a viernes, bloques de 30 minutos.</span>
+            </div>
+            <button
+              class="btn primary"
+              (click)="guardarJornada()"
+              [disabled]="guardandoJornada() || idJornada() === m.id_jornada"
+            >
+              <svg lucideIcon="save" [size]="16"></svg>Cambiar jornada
+            </button>
+            <span class="help"
+              >El cambio se rechaza si deja fuera citas ya programadas; reasígnalas primero.</span
+            >
+          </div>
+        </section>
+      </aside>
+    </div>
+  } @else {
+    <section class="card">
+      <div class="empty">
+        <svg lucideIcon="user-x" [size]="28"></svg><strong>No hay médicos activos</strong>
+      </div>
+    </section>
+  }
+</div>

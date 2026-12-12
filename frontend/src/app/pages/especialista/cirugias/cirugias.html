@@ -1,0 +1,219 @@
+<div class="page">
+  <div class="page-head">
+    <div class="titles">
+      <div class="crumbs">
+        <span>Quirófano</span><svg lucideIcon="chevron-right" [size]="12"></svg
+        ><span>Mis cirugías</span>
+      </div>
+      <h1>Mis cirugías</h1>
+      <p class="muted">
+        Cirugías programadas, en curso e historial, con las solicitudes de residentes por resolver.
+      </p>
+    </div>
+    <div class="actions">
+      <a class="btn primary" routerLink="/especialista/quirofano"
+        ><svg lucideIcon="calendar-plus" [size]="16"></svg>Solicitar quirófano</a
+      >
+    </div>
+  </div>
+
+  <div class="grid split">
+    <section class="card">
+      <div class="card-head">
+        <div class="segmented" role="tablist">
+          @for (p of periodos; track p.valor) {
+            <button
+              role="tab"
+              [attr.aria-selected]="periodo() === p.valor"
+              [class.on]="periodo() === p.valor"
+              (click)="cambiarPeriodo(p.valor)"
+            >
+              {{ p.etiqueta }} <span class="count">{{ cirugias.value()[p.valor].length }}</span>
+            </button>
+          }
+        </div>
+      </div>
+      @if (cirugias.isLoading()) {
+        <app-cargando texto="Cargando cirugías…" />
+      } @else {
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Procedimiento</th>
+                <th>Sala y horario</th>
+                <th>Residentes</th>
+                <th>Estado</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (c of lista(); track c.id_solicitud) {
+                <tr
+                  class="clickable"
+                  tabindex="0"
+                  [style.background]="
+                    seleccion()?.id_solicitud === c.id_solicitud ? 'var(--primary-soft)' : null
+                  "
+                  (click)="seleccionar(c)"
+                  (keydown.enter)="seleccionar(c)"
+                >
+                  <td>
+                    <strong>{{ c.procedimiento }}</strong>
+                    <div class="small muted">
+                      {{ c.paciente }} · Anest. {{ c.anestesiologo }}
+                      @if (c.es_emergencia) {
+                        <span class="badge danger">Emergencia</span>
+                      }
+                    </div>
+                  </td>
+                  <td>
+                    @if (c.programacion; as p) {
+                      <span class="badge primary plain">{{ p.quirofano ?? '-' }}</span>
+                      <span class="num">{{ p.inicio | fecha }}</span>
+                      <div class="mono muted">
+                        {{ p.inicio | fecha: 'soloHora' }}-{{ p.fin | fecha: 'soloHora' }}
+                      </div>
+                    } @else {
+                      <span class="muted small">Sin programación</span>
+                    }
+                  </td>
+                  <td>
+                    @if (c.residentes_pendientes) {
+                      <span class="badge warn">{{ c.residentes_pendientes }} por resolver</span>
+                    } @else if (c.permite_residentes) {
+                      <span class="muted small">Admite residentes</span>
+                    } @else {
+                      <span class="muted small">-</span>
+                    }
+                  </td>
+                  <td>
+                    <span [class]="c.estado | estado">{{ c.estado | etiqueta }}</span>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="4">
+                    <div class="empty">
+                      <svg lucideIcon="scissors" [size]="28"></svg>No hay cirugías en esta vista.
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h3><svg lucideIcon="clipboard-list"></svg>Detalle de la cirugía</h3>
+      </div>
+      @if (!seleccion()) {
+        <div class="empty small">Selecciona una cirugía para ver su detalle.</div>
+      } @else if (detalle.isLoading()) {
+        <app-cargando texto="Cargando detalle…" />
+      } @else if (detalle.value(); as d) {
+        <div class="card-body stack-sm">
+          <dl class="dl" style="grid-template-columns: 1fr 1fr">
+            <div>
+              <dt>Paciente</dt>
+              <dd>{{ d.paciente }}</dd>
+            </div>
+            <div>
+              <dt>Fecha preferida</dt>
+              <dd>{{ d.fecha_preferida | fecha }}</dd>
+            </div>
+            <div>
+              <dt>Médico asistente</dt>
+              <dd>{{ d.medico_asistente ?? 'Sin asistente' }}</dd>
+            </div>
+            <div>
+              <dt>Enfermeros</dt>
+              <dd>{{ d.num_enfermeros }}</dd>
+            </div>
+            <div>
+              <dt>Sangre</dt>
+              <dd>{{ d.requiere_sangre ? 'Requiere reserva' : 'No requiere' }}</dd>
+            </div>
+            <div>
+              <dt>Residentes</dt>
+              <dd>{{ d.permite_residentes ? 'Admite' : 'No admite' }}</dd>
+            </div>
+          </dl>
+          <p class="small"><strong>Justificación:</strong> {{ d.justificacion }}</p>
+          @if (d.insumos.length) {
+            <p class="small">
+              <strong>Insumos:</strong>
+              @for (i of d.insumos; track i.id_insumo_solicitud; let ultimo = $last) {
+                {{ i.descripcion }} ({{ i.cantidad }}){{ ultimo ? '' : ', ' }}
+              }
+            </p>
+          }
+          @if (d.historial_programacion.length > 1) {
+            <p class="small muted row" style="gap: 6px">
+              <svg lucideIcon="refresh-cw" [size]="13"></svg>Reprogramada
+              {{ d.historial_programacion.length - 1 }} vez/veces.
+            </p>
+          }
+        </div>
+        <div class="card-head" style="border-top: 1px solid var(--border)">
+          <h3><svg lucideIcon="graduation-cap"></svg>Solicitudes de residentes</h3>
+        </div>
+        <div class="list">
+          @for (p of d.participaciones; track p.id_participacion) {
+            <div class="list-item" style="align-items: flex-start">
+              <div class="avatar">{{ p.residente | iniciales }}</div>
+              <div class="main stack-sm" style="gap: 4px">
+                <div class="row between">
+                  <span class="title">{{ p.residente }}</span>
+                  <span [class]="p.estado | estado">{{ p.estado | etiqueta }}</span>
+                </div>
+                <div class="sub">
+                  <span class="badge plain">{{ p.grado }}</span> {{ p.rol | etiqueta }} ·
+                  {{ p.solicitada_en | fecha }}
+                </div>
+                @if (p.comentario) {
+                  <p class="small" style="color: var(--text-2)">{{ p.comentario }}</p>
+                }
+                @if (p.estado === 'SOLICITADA') {
+                  <input
+                    class="input"
+                    maxlength="255"
+                    placeholder="Comentario (opcional)"
+                    [attr.aria-label]="'Comentario para ' + p.residente"
+                    [(ngModel)]="comentarios[p.id_participacion]"
+                  />
+                  <div class="row" style="margin-top: 4px">
+                    <button
+                      class="btn sm"
+                      (click)="resolver(p, 'RECHAZADA')"
+                      [disabled]="resolviendo() === p.id_participacion"
+                    >
+                      <svg lucideIcon="user-x" [size]="14"></svg>Rechazar
+                    </button>
+                    <button
+                      class="btn sm primary"
+                      (click)="resolver(p, 'ACEPTADA')"
+                      [disabled]="resolviendo() === p.id_participacion"
+                    >
+                      <svg lucideIcon="user-check" [size]="14"></svg>Aceptar
+                    </button>
+                  </div>
+                }
+              </div>
+            </div>
+          } @empty {
+            <div class="empty small">Sin solicitudes de residentes.</div>
+          }
+        </div>
+        <div class="card-body tight" style="border-top: 1px solid var(--border)">
+          <p class="small muted row" style="gap: 6px">
+            <svg lucideIcon="info" [size]="14"></svg>Solo los residentes {{ gradosConCirugia }}
+            pueden solicitar participar, y solo un médico docente puede aceptarlos.
+          </p>
+        </div>
+      }
+    </section>
+  </div>
+</div>

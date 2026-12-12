@@ -1,0 +1,99 @@
+.patient {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 20px;
+  padding: 20px;
+  align-items: center;
+}
+.patient-main {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  min-width: 0;
+}
+.patient-dl {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding-left: 20px;
+  border-left: 1px solid var(--border);
+}
+@media (max-width: 900px) {
+  .patient {
+    grid-template-columns: 1fr;
+  }
+  .patient-dl {
+    border-left: 0;
+    padding-left: 0;
+    border-top: 1px solid var(--border);
+    padding-top: 16px;
+  }
+}
+.vitals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.vital {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.vital svg {
+  color: var(--primary);
+  margin-bottom: 4px;
+}
+.vital .v {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.25rem;
+}
+.vital .l {
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+.timeline {
+  padding: 8px 20px;
+}
+.t-item {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 14px;
+  padding: 16px 0;
+  position: relative;
+}
+.t-item:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 34px;
+  bottom: -16px;
+  width: 2px;
+  background: var(--border);
+}
+.t-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 3px solid var(--primary);
+  background: var(--surface);
+  margin-top: 4px;
+}
+.t-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.note {
+  color: var(--text-2);
+  max-width: 80ch;
+}
+.valoracion {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--surface-2);
+}

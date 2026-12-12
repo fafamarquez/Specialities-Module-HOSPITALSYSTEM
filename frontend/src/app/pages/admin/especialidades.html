@@ -1,0 +1,390 @@
+<div class="page">
+  <div class="page-head">
+    <div class="titles">
+      <div class="crumbs">
+        <span>Catálogos</span><svg lucideIcon="chevron-right" [size]="12"></svg
+        ><span>Especialidades y tarifas</span>
+      </div>
+      <h1>Especialidades y tarifas</h1>
+      <p class="muted">
+        {{ activas() }} especialidades activas de {{ especialidades.value().length }}. Honorario de
+        consulta entre {{ tarifaMin | mxn }} y {{ tarifaMax | mxn }}.
+      </p>
+    </div>
+    @if (tab() === 'especialidades') {
+      <div class="actions">
+        <button class="btn primary" (click)="abrir({ tipo: 'nueva' })">
+          <svg lucideIcon="plus" [size]="16"></svg>Nueva especialidad
+        </button>
+      </div>
+    }
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button
+      role="tab"
+      [attr.aria-selected]="tab() === 'especialidades'"
+      [class.on]="tab() === 'especialidades'"
+      (click)="tab.set('especialidades')"
+    >
+      <svg lucideIcon="layers" [size]="16"></svg>Especialidades
+    </button>
+    <button
+      role="tab"
+      [attr.aria-selected]="tab() === 'cama'"
+      [class.on]="tab() === 'cama'"
+      (click)="tab.set('cama')"
+    >
+      <svg lucideIcon="bed-double" [size]="16"></svg>Tarifa de cama
+    </button>
+  </div>
+
+  @if (tab() === 'especialidades') {
+    <section class="card">
+      <div class="card-head">
+        <div class="input-icon" style="width: min(320px, 100%)">
+          <svg lucideIcon="search" [size]="16"></svg>
+          <input
+            class="input"
+            id="buscar-esp"
+            placeholder="Buscar especialidad"
+            aria-label="Buscar especialidad"
+            [ngModel]="q()"
+            (ngModelChange)="q.set($event)"
+          />
+        </div>
+        <span class="muted small">{{ filtradas().length }} resultados</span>
+      </div>
+      @if (especialidades.isLoading()) {
+        <app-cargando texto="Cargando catálogo…" />
+      } @else {
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Especialidad</th>
+                <th>Tipo</th>
+                <th class="right">Tarifa de consulta</th>
+                <th>Estado</th>
+                <th class="right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (e of filtradas(); track e.id_especialidad) {
+                <tr [style.opacity]="e.activa ? 1 : 0.6">
+                  <td>
+                    <strong>{{ e.nombre }}</strong>
+                    @if (e.descripcion) {
+                      <div class="small muted">{{ e.descripcion }}</div>
+                    }
+                  </td>
+                  <td>
+                    <span [class]="e.tipo === 'QUIRURGICA' ? 'badge violet plain' : 'badge plain'">{{
+                      e.tipo | etiqueta
+                    }}</span>
+                  </td>
+                  <td class="right num">
+                    @if (e.tarifa_vigente !== null) {
+                      <strong>{{ e.tarifa_vigente | mxn }}</strong>
+                      <div class="small muted">desde {{ e.tarifa_desde | fecha }}</div>
+                    } @else {
+                      <span class="badge warn">Sin tarifa</span>
+                    }
+                  </td>
+                  <td>
+                    <span [class]="e.activa ? 'badge ok' : 'badge plain'">{{
+                      e.activa ? 'Activa' : 'Deshabilitada'
+                    }}</span>
+                  </td>
+                  <td class="right">
+                    <div class="row" style="justify-content: flex-end; flex-wrap: nowrap">
+                      <button
+                        class="btn sm ghost icon"
+                        title="Nueva tarifa de consulta"
+                        [attr.aria-label]="'Tarifa de consulta de ' + e.nombre"
+                        (click)="abrir({ tipo: 'consulta', e })"
+                      >
+                        <svg lucideIcon="receipt" [size]="15"></svg>
+                      </button>
+                      <button
+                        class="btn sm ghost icon"
+                        title="Honorario por hospitalización"
+                        [attr.aria-label]="'Honorario por hospitalización de ' + e.nombre"
+                        (click)="abrir({ tipo: 'hospitalizacion', e })"
+                      >
+                        <svg lucideIcon="bed-double" [size]="15"></svg>
+                      </button>
+                      <button
+                        class="btn sm ghost icon"
+                        title="Editar"
+                        [attr.aria-label]="'Editar ' + e.nombre"
+                        (click)="abrir({ tipo: 'editar', e })"
+                      >
+                        <svg lucideIcon="pencil" [size]="15"></svg>
+                      </button>
+                      @if (e.activa) {
+                        <button
+                          class="btn sm ghost icon"
+                          title="Deshabilitar"
+                          [attr.aria-label]="'Deshabilitar ' + e.nombre"
+                          (click)="abrir({ tipo: 'baja', e })"
+                        >
+                          <svg lucideIcon="ban" [size]="15"></svg>
+                        </button>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="5">
+                    <div class="empty">
+                      <svg lucideIcon="layers" [size]="28"></svg>No hay especialidades que coincidan
+                      con la búsqueda.
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  } @else {
+    <div class="grid split">
+      <section class="card">
+        <div class="card-head">
+          <h3><svg lucideIcon="bed-double"></svg>Historial de la tarifa de cama</h3>
+        </div>
+        @if (tarifasCama.isLoading()) {
+          <app-cargando texto="Cargando tarifas…" />
+        } @else {
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Vigente desde</th>
+                  <th class="right">Costo por día</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (t of tarifasCama.value(); track t.id_tarifa_cama; let primera = $first) {
+                  <tr>
+                    <td class="num">
+                      {{ t.vigente_desde | fecha }}
+                      @if (primera) {
+                        <span class="badge ok">Más reciente</span>
+                      }
+                    </td>
+                    <td class="right num">
+                      <strong>{{ t.monto_dia | mxn }}</strong>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="2" class="muted small">Sin tarifas registradas.</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+      <form class="card" (submit)="$event.preventDefault(); guardarCama()" novalidate>
+        <div class="card-head">
+          <h3><svg lucideIcon="plus"></svg>Nueva tarifa de cama</h3>
+        </div>
+        <div class="card-body form-grid">
+          <div class="field">
+            <label for="cama-monto">Costo por día (MXN) <span class="req">*</span></label>
+            <input
+              id="cama-monto"
+              type="number"
+              min="0.01"
+              step="0.01"
+              class="input num"
+              name="monto"
+              [(ngModel)]="montoCama"
+              [class.invalid]="camaInvalida()"
+            />
+          </div>
+          <div class="field">
+            <label for="cama-desde">Vigente desde <span class="req">*</span></label>
+            <input
+              id="cama-desde"
+              type="date"
+              class="input"
+              name="desde"
+              [(ngModel)]="desdeCama"
+              [class.invalid]="camaInvalida()"
+            />
+          </div>
+          <span class="help full"
+            >El cargo de cama se informa aparte de los honorarios del especialista.</span
+          >
+        </div>
+        <div class="card-foot">
+          <button type="submit" class="btn primary" [disabled]="guardando()">
+            <svg lucideIcon="save" [size]="16"></svg>Registrar tarifa
+          </button>
+        </div>
+      </form>
+    </div>
+  }
+</div>
+
+@if (dialogo(); as d) {
+  <div class="overlay" (click)="cerrar()">
+    @if (d.tipo === 'baja') {
+      <div
+        class="dialog"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="dlg-b"
+        (click)="$event.stopPropagation()"
+      >
+        <div class="card-head">
+          <h3 id="dlg-b"><svg lucideIcon="triangle-alert"></svg>Deshabilitar {{ d.e.nombre }}</h3>
+        </div>
+        <div class="card-body">
+          <p>
+            Ya no aceptará citas nuevas y sus datos se conservan. No se puede deshabilitar si sus
+            médicos tienen citas o cirugías programadas, ni si el catálogo quedaría con menos de 20
+            especialidades activas.
+          </p>
+        </div>
+        <div class="card-foot">
+          <button class="btn ghost" (click)="cerrar()">Cancelar</button>
+          <button class="btn danger" (click)="guardar()" [disabled]="guardando()">
+            <svg lucideIcon="ban" [size]="16"></svg>Deshabilitar
+          </button>
+        </div>
+      </div>
+    } @else {
+      <form
+        class="dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="dlg-e"
+        (click)="$event.stopPropagation()"
+        (submit)="$event.preventDefault(); guardar()"
+        novalidate
+      >
+        <div class="card-head">
+          <h3 id="dlg-e">
+            @switch (d.tipo) {
+              @case ('nueva') {
+                <svg lucideIcon="plus"></svg>Nueva especialidad
+              }
+              @case ('editar') {
+                <svg lucideIcon="pencil"></svg>Editar {{ d.e.nombre }}
+              }
+              @case ('consulta') {
+                <svg lucideIcon="receipt"></svg>Tarifa de consulta · {{ d.e.nombre }}
+              }
+              @case ('hospitalizacion') {
+                <svg lucideIcon="bed-double"></svg>Honorario por hospitalización · {{ d.e.nombre }}
+              }
+            }
+          </h3>
+        </div>
+        <div class="card-body form-grid">
+          @if (d.tipo === 'nueva' || d.tipo === 'editar') {
+            <div class="field full">
+              <label for="e-nom">Nombre <span class="req">*</span></label>
+              <input
+                id="e-nom"
+                class="input"
+                name="nombre"
+                maxlength="80"
+                [(ngModel)]="f.nombre"
+                [class.invalid]="invalido('nombre')"
+                autocomplete="off"
+              />
+              @if (invalido('nombre')) {
+                <span class="error"
+                  ><svg lucideIcon="circle-alert" [size]="13"></svg>De 3 a 80 caracteres.</span
+                >
+              }
+            </div>
+            <div class="field">
+              <label for="e-tipo">Tipo</label>
+              <select id="e-tipo" class="input" name="tipo" [(ngModel)]="f.tipo">
+                <option value="CLINICA">Clínica</option>
+                <option value="QUIRURGICA">Quirúrgica</option>
+              </select>
+            </div>
+            <div class="field full">
+              <label for="e-desc">Descripción</label>
+              <textarea
+                id="e-desc"
+                class="input"
+                rows="2"
+                name="descripcion"
+                maxlength="255"
+                [(ngModel)]="f.descripcion"
+              ></textarea>
+            </div>
+          }
+          @if (d.tipo === 'nueva' || d.tipo === 'consulta') {
+            <div class="field">
+              <label for="e-tarifa"
+                >Tarifa de consulta (MXN)
+                @if (d.tipo === 'consulta') {
+                  <span class="req">*</span>
+                }</label
+              >
+              <input
+                id="e-tarifa"
+                type="number"
+                class="input num"
+                name="tarifa"
+                [min]="tarifaMin"
+                [max]="tarifaMax"
+                step="0.01"
+                [(ngModel)]="f.monto"
+                [class.invalid]="invalido('tarifaConsulta')"
+              />
+              <span class="help">Entre {{ tarifaMin | mxn }} y {{ tarifaMax | mxn }}.</span>
+            </div>
+          }
+          @if (d.tipo === 'hospitalizacion') {
+            <div class="field">
+              <label for="e-ciclo">Honorario por ciclo (MXN) <span class="req">*</span></label>
+              <input
+                id="e-ciclo"
+                type="number"
+                class="input num"
+                name="ciclo"
+                min="0.01"
+                step="0.01"
+                [(ngModel)]="f.monto"
+                [class.invalid]="invalido('monto')"
+              />
+              <span class="help">Cada ciclo cubre hasta 3 días de estancia.</span>
+            </div>
+          }
+          @if (d.tipo !== 'editar') {
+            <div class="field">
+              <label for="e-desde">Vigente desde</label>
+              <input
+                id="e-desde"
+                type="date"
+                class="input"
+                name="desde"
+                [(ngModel)]="f.vigenteDesde"
+                [class.invalid]="invalido('vigencia')"
+              />
+            </div>
+          }
+        </div>
+        <div class="card-foot">
+          <button type="button" class="btn ghost" (click)="cerrar()">Cancelar</button>
+          <button type="submit" class="btn primary" [disabled]="guardando()">
+            <svg lucideIcon="save" [size]="16"></svg>Guardar
+          </button>
+        </div>
+      </form>
+    }
+  </div>
+}
