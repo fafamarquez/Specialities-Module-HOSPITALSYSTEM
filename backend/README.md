@@ -38,6 +38,23 @@ cp .env.example .env            # y llene DATABASE_URL y JWT_SECRET
    ```bash
    python tools/crear_admin.py admin@complejo.mx "UnaClaveSegura" recepcion@complejo.mx
    ```
+5. (Opcional) Cargue los datos de demostración, descritos en la sección siguiente.
+
+### Datos de demostración
+
+`tools/cargar_demo.py` crea, a través de la propia API y con sus reglas de negocio, al menos tres ejemplos de cada función del sistema y unos veinte pacientes de relleno: 11 médicos (2 docentes y 1 dado de baja), 38 pacientes con 20 consultas pasadas firmadas, pases vigentes, usados y vencidos, citas de primera vez y de seguimiento, 7 recetas (3 con medicamento controlado), 12 interconsultas en sus cuatro estados, 9 cirugías con solicitudes de residentes, 5 residentes con evaluaciones, 9 órdenes de hospitalización con honorarios y 3 ausencias.
+
+Todo lo que crea usa el dominio `@demo.complejo.mx` y folios `DEMO-`, de modo que `--borrar` lo quita sin tocar los datos del resto del equipo. Para simular a los módulos hermanos usa claves de `API_KEYS` propias del proceso; no modifica el `.env`. Con Neon tarda unos minutos.
+
+```bash
+python tools/cargar_demo.py              # carga todo (se detiene si ya hay datos de demostración)
+python tools/cargar_demo.py --citas-hoy  # tres citas por atender hoy para la Dra. Torres (correr el día de la presentación)
+python tools/cargar_demo.py --resumen    # cuentas, folios y enlaces de reprogramación
+python tools/cargar_demo.py --recargar   # borra los datos de demostración y los vuelve a cargar
+python tools/cargar_demo.py --borrar     # borra solo los datos de demostración
+```
+
+Todas las cuentas de demostración usan la contraseña `Demo1234`; la cuenta principal es `ana.torres@demo.complejo.mx` (Cardiología, docente). La lista completa está en el [README principal](../README.md#datos-de-demostración).
 
 **Cambios posteriores a la base:** edite el modelo o escriba el cambio y genere una nueva revisión; nunca edite una revisión ya aplicada (`0001`, `0002`).
 
